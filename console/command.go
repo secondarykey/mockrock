@@ -168,6 +168,6 @@ func (c *Console) runTran(cmd string) (bool, error) {
 func (c *Console) PrintList() {
 	lines := c.listFile.Lines
 	for idx, line := range lines {
-		fmt.Printf("%4d %-20s %40s\n", idx+1, RuneFormat(line.FileName), RuneFormat(line.Value))
+		fmt.Printf("%4d %-20s %40s\n", idx+1, RuneFormat(line.FileName), RuneFormat(line.Text))
 	}
 }

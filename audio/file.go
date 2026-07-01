@@ -7,7 +7,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 
+	"github.com/jfreymuth/oggvorbis"
 	"golang.org/x/xerrors"
 )
 
@@ -75,14 +77,23 @@ type ListFile struct {
 }
 
 type Transcription struct {
-	Hash        string
-	FileName    string
-	Value       string
-	Description string
+	Hash     string
+	FileName string
+	Duration float64
+	Favorite bool
+	Text     string
 }
 
 func (t *Transcription) toLine() []string {
-	return []string{t.Hash, t.FileName, t.Value, t.Description}
+	fav := ""
+	if t.Favorite {
+		fav = "1"
+	}
+	dur := ""
+	if t.Duration > 0 {
+		dur = strconv.FormatFloat(t.Duration, 'f', 1, 64)
+	}
+	return []string{t.Hash, t.FileName, dur, fav, t.Text}
 }
 
 func NewListFile(fn string) *ListFile {
@@ -93,11 +104,21 @@ func NewListFile(fn string) *ListFile {
 
 func NewTranscription(rec []string) *Transcription {
 	var t Transcription
-	if len(rec) == 4 {
+	switch {
+	case len(rec) >= 5:
 		t.Hash = rec[0]
 		t.FileName = rec[1]
-		t.Value = rec[2]
-		t.Description = rec[3]
+		t.Duration, _ = strconv.ParseFloat(rec[2], 64)
+		t.Favorite = rec[3] == "1"
+		t.Text = rec[4]
+	case len(rec) == 4:
+		t.Hash = rec[0]
+		t.FileName = rec[1]
+		t.Favorite = rec[2] == "1"
+		t.Text = rec[3]
+	case len(rec) == 3:
+		t.FileName = rec[1]
+		t.Text = rec[2]
 	}
 	return &t
 }
@@ -112,9 +133,28 @@ func LoadTranscription(fn string) *Transcription {
 
 	t.Hash = code
 	t.FileName = filepath.Base(fn)
-	t.Value = "not entered yet."
-	t.Description = ""
+	t.Text = ""
+	t.Duration = OggDuration(fn)
 	return &t
+}
+
+func OggDuration(fn string) float64 {
+	f, err := os.Open(fn)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+
+	r, err := oggvorbis.NewReader(f)
+	if err != nil {
+		return 0
+	}
+	samples := r.Length()
+	rate := r.SampleRate()
+	if rate == 0 {
+		return 0
+	}
+	return float64(samples) / float64(rate)
 }
 
 func (f *ListFile) Load() error {
@@ -131,28 +171,25 @@ func (f *ListFile) Load() error {
 
 	r := csv.NewReader(fp)
 	r.Comma = '\t'
+	r.FieldsPerRecord = -1
 	records, err := r.ReadAll()
 	if err != nil {
 		return xerrors.Errorf("csv.ReadAll() error: %w", err)
 	}
 
+	// transcribe コマンド出力のヘッダー行をスキップ
+	if len(records) > 0 && len(records[0]) >= 2 && records[0][0] == "No" {
+		records = records[1:]
+	}
+
+	dir := filepath.Dir(f.Path)
 	f.Lines = make([]*Transcription, len(records))
 	f.workMap = make(map[string]*Transcription)
 	for idx, rec := range records {
 		tran := NewTranscription(rec)
-		/*
-			        //revalue
-						n := tran.FileName
-						i := strings.Index(n, "_")
-						v := n[i+1 : len(n)-4]
-						tran.Value = v
-		*/
-		/*
-			   //rehash
-			dir := filepath.Dir(f.Path)
+		if tran.Hash == "" && tran.FileName != "" {
 			tran.Hash = CreateHash(filepath.Join(dir, tran.FileName))
-
-		*/
+		}
 		f.Lines[idx] = tran
 		f.workMap[tran.Hash] = tran
 	}
@@ -216,7 +253,7 @@ func (f *ListFile) Rename() error {
 			return xerrors.Errorf("not found audio file: %w", err)
 		}
 
-		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, line.Value)
+		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, line.Text)
 
 		nn := filepath.Join(dir, nf)
 		if org != nn {
@@ -263,7 +300,11 @@ func (f *ListFile) Refresh() error {
 
 		old, ok := oldMap[t.Hash]
 		if ok {
-			t.Value = old.Value
+			t.Text = old.Text
+			t.Favorite = old.Favorite
+			if t.Duration == 0 {
+				t.Duration = old.Duration
+			}
 			hit[t.Hash] = old
 		} else {
 			newFiles = append(newFiles, t.FileName)

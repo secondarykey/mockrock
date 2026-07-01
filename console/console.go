@@ -135,7 +135,7 @@ func (c *Console) moveTranscription(v int) error {
 
 func (c *Console) updateTranscription(v string) error {
 	idx := c.tranCurrent - 1
-	c.listFile.Lines[idx].Value = v
+	c.listFile.Lines[idx].Text = v
 	if c.autoSave {
 		c.listFile.Save()
 	}
@@ -161,7 +161,7 @@ func (c *Console) createPlayer() (*audio.Player, error) {
 	}
 
 	fmt.Printf("idx=%05d %5.2Ss %70s\n", c.tranCurrent, DurationFormat(p.Total()), RuneFormat(l.FileName))
-	fmt.Println(l.Value)
+	fmt.Println(l.Text)
 
 	return p, nil
 }

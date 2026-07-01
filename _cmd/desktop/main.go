@@ -1,0 +1,110 @@
+package main
+
+import (
+	"crypto/rand"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"sync"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+func main() {
+
+	tokenBytes := make([]byte, 16)
+	rand.Read(tokenBytes)
+	secret := hex.EncodeToString(tokenBytes)
+
+	var mu sync.RWMutex
+	allowed := map[string]struct{}{}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		log.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+
+	go http.Serve(listener, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); isAllowedOrigin(origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		if r.URL.Query().Get("token") != secret {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+
+		path := r.URL.Query().Get("path")
+		mu.RLock()
+		_, ok := allowed[path]
+		mu.RUnlock()
+		if !ok {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+
+		http.ServeFile(w, r, path)
+	}))
+
+	fileSvc := NewFileService(port, secret, &mu, allowed)
+	transcribeSvc := NewTranscribeService(fileSvc)
+
+	sub, _ := fs.Sub(assets, "frontend/dist")
+
+	app := application.New(application.Options{
+		Name:        "mockrock",
+		Description: "Audio Transcription Tool",
+		Services: []application.Service{
+			application.NewService(fileSvc),
+			application.NewService(transcribeSvc),
+		},
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(sub),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+	})
+
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:  "mockrock",
+		Width:  1200,
+		Height: 800,
+		URL:    "/",
+	})
+
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func isAllowedOrigin(origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	switch u.Hostname() {
+	case "wails.localhost", "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	return false
+}
+
+func buildFileURL(port int, secret, filePath string) string {
+	return fmt.Sprintf("http://127.0.0.1:%d/file?token=%s&path=%s",
+		port, secret, url.QueryEscape(filePath))
+}

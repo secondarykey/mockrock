@@ -30,6 +30,20 @@ type line struct {
 	value    string
 }
 
+func TranscribeFile(cfg *Config, oggPath string) (string, error) {
+	wavPath, err := oggToWav(oggPath)
+	if err != nil {
+		return "", fmt.Errorf("convert: %w", err)
+	}
+	defer os.Remove(wavPath)
+
+	text, err := runWhisper(cfg.Whisper, cfg.Model, wavPath, cfg.Lang)
+	if err != nil {
+		return "", fmt.Errorf("whisper: %w", err)
+	}
+	return strings.TrimSpace(text), nil
+}
+
 func Run(cfg *Config) error {
 
 	pattern := filepath.Join(cfg.Dir, "*.OGG")
@@ -48,16 +62,9 @@ func Run(cfg *Config) error {
 		name := filepath.Base(file)
 		fmt.Printf("[%d/%d] %s ... ", i+1, len(files), name)
 
-		wavPath, err := oggToWav(file)
+		text, err := TranscribeFile(cfg, file)
 		if err != nil {
-			fmt.Printf("skip (convert: %v)\n", err)
-			continue
-		}
-
-		text, err := runWhisper(cfg.Whisper, cfg.Model, wavPath, cfg.Lang)
-		os.Remove(wavPath)
-		if err != nil {
-			fmt.Printf("skip (whisper: %v)\n", err)
+			fmt.Printf("skip (%v)\n", err)
 			continue
 		}
 
@@ -65,7 +72,7 @@ func Run(cfg *Config) error {
 		lines = append(lines, &line{
 			hash:     hash,
 			fileName: name,
-			value:    strings.TrimSpace(text),
+			value:    text,
 		})
 		fmt.Println("done")
 	}
