@@ -43,6 +43,9 @@ func (s *FileService) OpenDirectory(dir string) ([]FileInfo, error) {
 	tsvPath := filepath.Join(dir, "list.tsv")
 	if _, statErr := os.Stat(tsvPath); statErr == nil {
 		lf, err = audio.Load(tsvPath)
+		if err == nil && len(lf.Lines) == 0 {
+			lf, err = audio.Create(tsvPath)
+		}
 	} else {
 		lf, err = audio.Create(tsvPath)
 	}

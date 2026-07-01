@@ -7,7 +7,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/jfreymuth/oggvorbis"
 	"golang.org/x/xerrors"
@@ -218,15 +220,35 @@ func (f *ListFile) Save() error {
 	return nil
 }
 
+// findOGGFiles returns all files in dir with a ".ogg" extension,
+// matched case-insensitively (so both "*.OGG" and "*.ogg" are found).
+func findOGGFiles(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, xerrors.Errorf("os.ReadDir() error: %w", err)
+	}
+
+	files := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		if !strings.EqualFold(filepath.Ext(e.Name()), ".ogg") {
+			continue
+		}
+		files = append(files, filepath.Join(dir, e.Name()))
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
 func (f *ListFile) Create() error {
 
 	dir := filepath.Dir(f.Path)
-	ext := "*.OGG"
 
-	p := filepath.Join(dir, ext)
-	files, err := filepath.Glob(p)
+	files, err := findOGGFiles(dir)
 	if err != nil {
-		return xerrors.Errorf("os.ReadDir() error:%w", err)
+		return xerrors.Errorf("findOGGFiles() error:%w", err)
 	}
 
 	f.Lines = make([]*Transcription, len(files))
@@ -275,12 +297,10 @@ var ErrRegister = fmt.Errorf("new files.")
 func (f *ListFile) Refresh() error {
 
 	dir := filepath.Dir(f.Path)
-	ext := "*.OGG"
 
-	p := filepath.Join(dir, ext)
-	files, err := filepath.Glob(p)
+	files, err := findOGGFiles(dir)
 	if err != nil {
-		return xerrors.Errorf("os.ReadDir() error:%w", err)
+		return xerrors.Errorf("findOGGFiles() error:%w", err)
 	}
 
 	oldList := f.Lines
