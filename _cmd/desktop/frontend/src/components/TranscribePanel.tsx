@@ -4,15 +4,21 @@ import * as TranscribeService from '@bindings/transcribeservice.js'
 
 interface Props {
   fileCount: number
+  selectedIndex: number
   onTranscribeComplete: () => void
+  onSelectIndex: (index: number) => void
 }
 
-export default function TranscribePanel({ fileCount, onTranscribeComplete }: Props) {
+export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex }: Props) {
   const [whisper, setWhisper] = useState('whisper-cli')
   const [model, setModel] = useState('')
   const [lang, setLang] = useState('ja')
   const [running, setRunning] = useState(false)
-  const [progress, setProgress] = useState('')
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [total, setTotal] = useState(0)
+  const [startFrom, setStartFrom] = useState(0)
+  const [currentFile, setCurrentFile] = useState('')
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
     TranscribeService.GetConfig().then((cfg: any) => {
@@ -23,12 +29,25 @@ export default function TranscribePanel({ fileCount, onTranscribeComplete }: Pro
 
     Events.On('transcribe-progress', (event: any) => {
       const d = event.data
-      setProgress(`[${d.index + 1}/${d.total}] ${d.file} - ${d.status}`)
+      setCurrentIndex(d.index)
+      setTotal(d.total)
+      setCurrentFile(d.file)
+      if (d.status === 'stopped') {
+        setStatus('Stopped')
+        setRunning(false)
+      } else if (d.status === 'error') {
+        setStatus(`Error: ${d.error}`)
+      } else if (d.status === 'processing') {
+        setStatus('processing')
+        onSelectIndex(d.index)
+      } else if (d.status === 'done') {
+        setStatus('done')
+      }
     })
 
     Events.On('transcribe-complete', () => {
       setRunning(false)
-      setProgress('Complete')
+      setStatus('Complete')
       onTranscribeComplete()
     })
   }, [])
@@ -51,17 +70,30 @@ export default function TranscribePanel({ fileCount, onTranscribeComplete }: Pro
     }
   }
 
-  const handleTranscribeAll = async () => {
+  const handleTranscribe = async () => {
     await TranscribeService.SetConfig({ whisper, model, lang })
+    const start = selectedIndex >= 0 ? selectedIndex : 0
     setRunning(true)
-    setProgress('Starting...')
+    setStartFrom(start)
+    setCurrentIndex(start)
+    setTotal(fileCount)
+    setStatus('Starting...')
     try {
-      await TranscribeService.TranscribeAll()
+      await TranscribeService.TranscribeFrom(start)
     } catch (e: any) {
       setRunning(false)
-      setProgress('Error: ' + e.message)
+      setStatus('Error: ' + e.message)
     }
   }
+
+  const handleStop = () => {
+    TranscribeService.StopTranscribe()
+  }
+
+  const processed = total > 0 ? currentIndex - startFrom + (status === 'done' || status === 'Complete' ? 1 : 0) : 0
+  const remaining = total - startFrom
+  const progress = remaining > 0 ? processed / remaining : 0
+  const progressPercent = Math.min(Math.round(progress * 100), 100)
 
   return (
     <div className="transcribe-panel">
@@ -89,15 +121,35 @@ export default function TranscribePanel({ fileCount, onTranscribeComplete }: Pro
       </div>
 
       <div className="transcribe-actions">
-        <button
-          onClick={handleTranscribeAll}
-          disabled={running || fileCount === 0 || !model}
-        >
-          {running ? 'Processing...' : 'Transcribe All'}
-        </button>
+        {running ? (
+          <button className="stop-btn" onClick={handleStop}>
+            Stop
+          </button>
+        ) : (
+          <button
+            onClick={handleTranscribe}
+            disabled={fileCount === 0 || !model}
+          >
+            {selectedIndex >= 0 ? `Transcribe from #${selectedIndex + 1}` : 'Transcribe All'}
+          </button>
+        )}
       </div>
 
-      {progress && <div className="progress-text">{progress}</div>}
+      {(running || status) && total > 0 && (
+        <div className="transcribe-progress">
+          <div className="progress-bar-container">
+            <div className="progress-bar-fill" style={{ width: `${progressPercent}%` }} />
+          </div>
+          <div className="progress-info">
+            <span>{processed} / {remaining} ({progressPercent}%)</span>
+            {currentFile && status === 'processing' && (
+              <span className="progress-current">{currentFile}</span>
+            )}
+            {status === 'Complete' && <span className="progress-done">Complete</span>}
+            {status === 'Stopped' && <span className="progress-stopped">Stopped</span>}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

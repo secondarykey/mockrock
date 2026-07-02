@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 
 	"github.com/secondarykey/mockrock/transcribe"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -15,8 +17,11 @@ type TranscribeConfig struct {
 }
 
 type TranscribeService struct {
-	fileSvc *FileService
-	config  TranscribeConfig
+	fileSvc  *FileService
+	config   TranscribeConfig
+	stopped  atomic.Bool
+	running  atomic.Bool
+	mu       sync.Mutex
 }
 
 func NewTranscribeService(fileSvc *FileService) *TranscribeService {
@@ -67,15 +72,25 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 	return text, nil
 }
 
-func (s *TranscribeService) TranscribeAll() error {
+func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 	if s.config.Model == "" {
 		return fmt.Errorf("model path is required")
 	}
 	if s.fileSvc.listFile == nil {
 		return fmt.Errorf("no directory opened")
 	}
+	if s.running.Load() {
+		return fmt.Errorf("already running")
+	}
 
 	lines := s.fileSvc.listFile.Lines
+	if startIndex < 0 || startIndex >= len(lines) {
+		startIndex = 0
+	}
+
+	s.running.Store(true)
+	s.stopped.Store(false)
+
 	dir := s.fileSvc.listFile.Dir()
 	total := len(lines)
 
@@ -86,8 +101,21 @@ func (s *TranscribeService) TranscribeAll() error {
 	}
 
 	go func() {
+		defer s.running.Store(false)
+
 		app := application.Get()
-		for i, line := range lines {
+		for i := startIndex; i < total; i++ {
+			line := lines[i]
+			if s.stopped.Load() {
+				app.Event.Emit("transcribe-progress", map[string]any{
+					"index":  i,
+					"total":  total,
+					"file":   line.FileName,
+					"status": "stopped",
+				})
+				break
+			}
+
 			app.Event.Emit("transcribe-progress", map[string]any{
 				"index":  i,
 				"total":  total,
@@ -123,6 +151,10 @@ func (s *TranscribeService) TranscribeAll() error {
 	}()
 
 	return nil
+}
+
+func (s *TranscribeService) StopTranscribe() {
+	s.stopped.Store(true)
 }
 
 func (s *TranscribeService) SelectModelFile() (string, error) {

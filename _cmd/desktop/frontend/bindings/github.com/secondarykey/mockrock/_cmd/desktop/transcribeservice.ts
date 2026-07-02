@@ -25,8 +25,12 @@ export function SetConfig(cfg: $models.TranscribeConfig): $CancellablePromise<vo
     return $Call.ByID(2159229272, cfg);
 }
 
-export function TranscribeAll(): $CancellablePromise<void> {
-    return $Call.ByID(2098957456);
+export function StopTranscribe(): $CancellablePromise<void> {
+    return $Call.ByID(3665886257);
+}
+
+export function TranscribeFrom(startIndex: number): $CancellablePromise<void> {
+    return $Call.ByID(3371480289, startIndex);
 }
 
 export function TranscribeOne(index: number): $CancellablePromise<string> {

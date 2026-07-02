@@ -6,6 +6,7 @@ interface Props {
   loop?: boolean
   loopGap?: number
   onPlayStateChange?: (playing: boolean) => void
+  onEnded?: () => void
 }
 
 export interface PlayerHandle {
@@ -14,7 +15,7 @@ export interface PlayerHandle {
   toggle: () => void
 }
 
-const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, onPlayStateChange }, ref) => {
+const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, onPlayStateChange, onEnded: onEndedProp }, ref) => {
   const audioRef = useRef<HTMLAudioElement>(null)
   const gapTimerRef = useRef<number | null>(null)
   const [volume, setVolume] = useState(0.5)
@@ -79,6 +80,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
         }, gap)
       } else {
         onPlayStateChange?.(false)
+        onEndedProp?.()
       }
     }
 
@@ -90,7 +92,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
       el.removeEventListener('pause', onPause)
       el.removeEventListener('ended', onEnded)
     }
-  }, [onPlayStateChange, url, loop, loopGap])
+  }, [onPlayStateChange, onEndedProp, url, loop, loopGap])
 
   const handleVolume = (e: React.ChangeEvent<HTMLInputElement>) => {
     setVolume(parseFloat(e.target.value))

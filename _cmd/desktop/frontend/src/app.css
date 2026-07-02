@@ -46,6 +46,11 @@ body {
   cursor: default;
 }
 
+.toolbar button.active-mode-btn {
+  background: #533483;
+  border-color: #7a5caa;
+}
+
 .save-message {
   font-size: 12px;
   color: #6fbf73;
@@ -66,6 +71,43 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-box input {
+  padding: 4px 24px 4px 8px;
+  background: #0a0a1a;
+  color: #e0e0e0;
+  border: 1px solid #333;
+  border-radius: 3px;
+  font-size: 12px;
+  width: 160px;
+  outline: none;
+}
+
+.search-box input:focus {
+  border-color: #533483;
+}
+
+.search-clear {
+  position: absolute;
+  right: 4px;
+  background: none !important;
+  border: none !important;
+  color: #888 !important;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 4px !important;
+  line-height: 1;
+}
+
+.search-clear:hover {
+  color: #e0e0e0 !important;
 }
 
 .main-content {
@@ -352,10 +394,56 @@ audio {
   cursor: default;
 }
 
-.progress-text {
-  margin-top: 8px;
+.stop-btn {
+  background: #8b2252 !important;
+}
+
+.stop-btn:hover {
+  background: #a52a5a !important;
+}
+
+.transcribe-progress {
+  margin-top: 10px;
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 8px;
+  background: #1a1a3e;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: #533483;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
   font-size: 11px;
   color: #888;
+}
+
+.progress-current {
+  color: #666;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+}
+
+.progress-done {
+  color: #6fbf73;
+}
+
+.progress-stopped {
+  color: #d4a04a;
 }
 
 /* Continuous Input Mode */

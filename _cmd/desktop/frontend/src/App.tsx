@@ -39,12 +39,22 @@ function App() {
   const [audioURL, setAudioURL] = useState<string>('')
   const [dir, setDir] = useState<string>('')
   const [continuousMode, setContinuousMode] = useState(false)
+  const [autoPlayMode, setAutoPlayMode] = useState(false)
   const [loopGap, setLoopGap] = useState(2)
   const [sortKey, setSortKey] = useState<SortKey>('no')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [filterText, setFilterText] = useState('')
   const playerRef = useRef<PlayerHandle>(null)
 
-  const sortedFiles = useMemo(() => sortFiles(files, sortKey, sortDir), [files, sortKey, sortDir])
+  const filteredFiles = useMemo(() => {
+    if (!filterText) return files
+    const q = filterText.toLowerCase()
+    return files.filter(f =>
+      f.value.toLowerCase().includes(q) || f.fileName.toLowerCase().includes(q)
+    )
+  }, [files, filterText])
+
+  const sortedFiles = useMemo(() => sortFiles(filteredFiles, sortKey, sortDir), [filteredFiles, sortKey, sortDir])
   const sortedIndexes = useMemo(() => sortedFiles.map(f => f.index), [sortedFiles])
 
   const sortKeyRef = useRef(sortKey)
@@ -114,6 +124,39 @@ function App() {
     setPlayingIndex(playing ? selectedIndexRef.current : -1)
   }, [])
 
+  const sortedIndexesRef = useRef(sortedIndexes)
+  useEffect(() => { sortedIndexesRef.current = sortedIndexes }, [sortedIndexes])
+
+  const autoPlayModeRef = useRef(autoPlayMode)
+  useEffect(() => { autoPlayModeRef.current = autoPlayMode }, [autoPlayMode])
+
+  const handleTrackEnded = useCallback(async () => {
+    if (!autoPlayModeRef.current) return
+    const indexes = sortedIndexesRef.current
+    const currentPos = indexes.indexOf(selectedIndexRef.current)
+    if (currentPos < 0 || currentPos >= indexes.length - 1) {
+      setAutoPlayMode(false)
+      return
+    }
+    const nextIndex = indexes[currentPos + 1]
+    await selectAndLoad(nextIndex)
+    setTimeout(() => playerRef.current?.play(), 100)
+  }, [selectAndLoad])
+
+  const toggleAutoPlay = () => {
+    if (autoPlayMode) {
+      setAutoPlayMode(false)
+      return
+    }
+    setAutoPlayMode(true)
+    if (playingIndex < 0) {
+      const start = selectedIndex >= 0 ? selectedIndex : (sortedIndexes.length > 0 ? sortedIndexes[0] : -1)
+      if (start >= 0) {
+        selectAndLoad(start).then(() => setTimeout(() => playerRef.current?.play(), 100))
+      }
+    }
+  }
+
   const handleValueChange = useCallback(async (index: number, value: string) => {
     await FileService.UpdateValue(index, value)
     setFiles(prev => prev.map(f => f.index === index ? { ...f, value } : f))
@@ -172,6 +215,10 @@ function App() {
     playerRef.current?.pause()
   }, [])
 
+  const handleTranscribeSelectIndex = useCallback((index: number) => {
+    setSelectedIndex(index)
+  }, [])
+
   useEffect(() => {
     Events.On('transcribe-progress', (event: any) => {
       const data = event.data
@@ -194,11 +241,28 @@ function App() {
       <header className="toolbar">
         <button onClick={handleSelectDir}>Open Directory</button>
         <span className="dir-path">{dir || 'No directory selected'}</span>
+        <div className="search-box">
+          <input
+            type="text"
+            placeholder="Search..."
+            value={filterText}
+            onChange={e => setFilterText(e.target.value)}
+          />
+          {filterText && (
+            <button className="search-clear" onClick={() => setFilterText('')}>x</button>
+          )}
+        </div>
         {saveMessage && <span className="save-message">{saveMessage}</span>}
         {!continuousMode && (
-          <button onClick={enterContinuousMode} disabled={files.length === 0}>
-            Continuous Input
-          </button>
+          <>
+            <button onClick={toggleAutoPlay} disabled={files.length === 0}
+              className={autoPlayMode ? 'active-mode-btn' : ''}>
+              {autoPlayMode ? 'Auto Play ON' : 'Auto Play'}
+            </button>
+            <button onClick={enterContinuousMode} disabled={files.length === 0}>
+              Continuous Input
+            </button>
+          </>
         )}
         <button onClick={handleSave} disabled={files.length === 0}>Save</button>
       </header>
@@ -227,6 +291,7 @@ function App() {
             loop={continuousMode}
             loopGap={loopGap}
             onPlayStateChange={handlePlayStateChange}
+            onEnded={handleTrackEnded}
           />
           {continuousMode ? (
             <ContinuousInput
@@ -242,6 +307,8 @@ function App() {
           ) : (
             <TranscribePanel
               fileCount={files.length}
+              selectedIndex={selectedIndex}
+              onSelectIndex={handleTranscribeSelectIndex}
               onTranscribeComplete={() => {
                 FileService.GetFiles().then((result: any) => {
                   if (result) setFiles(result)
