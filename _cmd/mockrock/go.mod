@@ -1,4 +1,4 @@
-module github.com/secondarykey/mockrock/_cmd/desktop
+module github.com/secondarykey/mockrock/_cmd/mockrock
 
 go 1.25.0
 

@@ -15,7 +15,7 @@
     "allowJs": true,
     "jsx": "react-jsx",
     "paths": {
-      "@bindings/*": ["./bindings/github.com/secondarykey/mockrock/_cmd/desktop/*"]
+      "@bindings/*": ["./bindings/github.com/secondarykey/mockrock/_cmd/mockrock/*"]
     },
 
     /* Linting */

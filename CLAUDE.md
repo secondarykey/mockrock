@@ -12,14 +12,14 @@ The former console REPL mode, web server mode, and transcribe CLI were supersede
 
 ```bash
 # Desktop app (separate Go module; the main application)
-cd _cmd/desktop && wails3 dev     # development
-cd _cmd/desktop && wails3 build   # production build
+cd _cmd/mockrock && wails3 dev     # development
+cd _cmd/mockrock && wails3 build   # production build
 
 # Verify library packages (root module)
 go build ./... && go vet ./...
 
-# After changing desktop service methods, regenerate frontend bindings:
-cd _cmd/desktop && wails3 generate bindings -ts
+# After changing app service methods, regenerate frontend bindings:
+cd _cmd/mockrock && wails3 generate bindings -ts
 ```
 
 No test files exist in this project. No linter configuration.
@@ -28,10 +28,10 @@ No test files exist in this project. No linter configuration.
 
 - `audio/` — TSV list file management (`ListFile`, `Transcription`). Files are identified by SHA-256 hash, enabling rename tracking. No playback code here (playback happens in the frontend via `<audio>`).
 - `transcribe/` — whisper.cpp integration: OGG→WAV conversion (mono, 16 kHz), whisper-cli invocation, result capture.
-- `_cmd/desktop/` — Wails v3 app, **separate Go module** (`replace`d to the repo root). Go services:
+- `_cmd/mockrock/` — Wails v3 app, **separate Go module** (`replace`d to the repo root). Go services:
   - `FileService` — directory open/refresh, TSV persistence (autosaves on every mutation), favorite/text updates, bulk rename, and a local media HTTP server whitelist (`127.0.0.1` + random port + token + path allowlist; audio is streamed to the frontend `<audio>` tag).
   - `TranscribeService` — single/batch whisper transcription in a background goroutine, progress via Wails events (`transcribe-progress`, `transcribe-complete`). All list mutations go through `FileService` lock-guarded helpers (`fileNames`/`setText`) — do not touch `listFile.Lines` directly from goroutines.
-- `_cmd/desktop/frontend/` — React + Vite. Generated bindings live in `frontend/bindings/`; import via the `@bindings` alias.
+- `_cmd/mockrock/frontend/` — React + Vite. Generated bindings live in `frontend/bindings/`; import via the `@bindings` alias.
 
 ### Key data flow
 

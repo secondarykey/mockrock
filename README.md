@@ -2,16 +2,16 @@
 
 音声ファイル（OGG/Vorbis）を文字起こしするデスクトップアプリです。
 
-> 旧コンソール版・Web サーバ版・transcribe CLI は desktop 版へ統合したため削除しました（git 履歴から復元可能です）。
+> 旧コンソール版・Web サーバ版・transcribe CLI は GUI 版へ統合したため削除しました（git 履歴から復元可能です）。
 
-## desktop 版（Wails v3 GUI）
+## アプリ本体（Wails v3 GUI）
 
-`_cmd/desktop`（独立 Go モジュール）にある本体アプリです。
+`_cmd/mockrock`（独立 Go モジュール）にある本体アプリです。
 
 ### 起動・ビルド
 
 ```
-cd _cmd/desktop
+cd _cmd/mockrock
 wails3 dev      # 開発モード
 wails3 build    # ビルド
 ```
@@ -54,7 +54,7 @@ wails3 build    # ビルド
 
 - `audio/` — TSV リストファイル管理（`ListFile` / `Transcription`）。SHA-256 ハッシュでファイルを識別しリネームを追跡
 - `transcribe/` — whisper.cpp 連携（OGG→WAV 変換・実行・結果取得）
-- `_cmd/desktop/` — Wails v3 アプリ本体（独立モジュール、上記2パッケージを利用）
+- `_cmd/mockrock/` — Wails v3 アプリ本体（独立モジュール、上記2パッケージを利用）
 
 ## リストファイル形式
 
