@@ -8,3 +8,8 @@ frontend/bindings/
 # build output
 bin/
 *.exe
+
+# wails3 update build-assets が再生成する不要プラットフォーム
+build/ios/
+build/android/
+build/docker/
