@@ -12,9 +12,12 @@
 
 ```
 cd _cmd/mockrock
-wails3 dev      # 開発モード
-wails3 build    # ビルド
+wails3 generate bindings -ts   # bindings 生成（クローン直後・サービス変更後）
+wails3 dev                     # 開発モード
+wails3 build                   # ビルド
 ```
+
+`frontend/bindings/` は自動生成コードのため Git 管理外です。
 
 ### 機能
 

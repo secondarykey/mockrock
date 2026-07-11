@@ -2,6 +2,9 @@
 frontend/node_modules/
 frontend/dist/
 
+# 自動生成される bindings（wails3 generate bindings -ts で再生成）
+frontend/bindings/
+
 # build output
 bin/
 *.exe
