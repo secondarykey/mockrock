@@ -51,6 +51,18 @@ body {
   border-color: #7a5caa;
 }
 
+.toolbar button.danger-armed-btn {
+  background: #83341e;
+  border-color: #aa5c46;
+}
+
+.notice {
+  font-size: 12px;
+  color: #e0b34c;
+  white-space: nowrap;
+  animation: fade-in 0.2s ease-in;
+}
+
 .save-message {
   font-size: 12px;
   color: #6fbf73;

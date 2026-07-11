@@ -69,21 +69,70 @@ function App() {
     }
   }, [])
 
+  const [notice, setNotice] = useState('')
+
+  const applyRefreshResult = (result: any) => {
+    setFiles((result?.files ?? []) as any)
+    const parts: string[] = []
+    if (result?.newFiles?.length) parts.push(`New: ${result.newFiles.length}`)
+    if (result?.lostFiles?.length) parts.push(`Missing: ${result.lostFiles.length} (entries kept until next save)`)
+    setNotice(parts.join(' / '))
+  }
+
+  const resetSelection = () => {
+    setSelectedIndex(-1)
+    setPlayingIndex(-1)
+    setAudioURL('')
+  }
+
   const handleSelectDir = async () => {
     try {
       const selected = await FileService.SelectDirectory()
       if (!selected) return
       const result = await FileService.OpenDirectory(selected)
-      setFiles(result as any)
+      applyRefreshResult(result)
       setDir(selected)
-      setSelectedIndex(-1)
-      setPlayingIndex(-1)
-      setAudioURL('')
+      resetSelection()
       FileService.FillDurations().then((updated: any) => {
         if (updated) setFiles(updated)
       })
     } catch (e) {
       console.error(e)
+    }
+  }
+
+  const handleRefresh = async () => {
+    try {
+      const result = await FileService.Refresh()
+      applyRefreshResult(result)
+      resetSelection()
+      FileService.FillDurations().then((updated: any) => {
+        if (updated) setFiles(updated)
+      })
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const [renameArmed, setRenameArmed] = useState(false)
+
+  const handleRename = async () => {
+    if (!renameArmed) {
+      setRenameArmed(true)
+      setTimeout(() => setRenameArmed(false), 4000)
+      return
+    }
+    setRenameArmed(false)
+    try {
+      const result = await FileService.RenameFiles()
+      if (result) setFiles(result as any)
+      resetSelection()
+      setSaveMessage('Renamed')
+      setTimeout(() => setSaveMessage(''), 2000)
+    } catch (e) {
+      console.error(e)
+      setSaveMessage('Rename failed')
+      setTimeout(() => setSaveMessage(''), 3000)
     }
   }
 
@@ -240,7 +289,9 @@ function App() {
     <div className="app">
       <header className="toolbar">
         <button onClick={handleSelectDir}>Open Directory</button>
+        <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
         <span className="dir-path">{dir || 'No directory selected'}</span>
+        {notice && <span className="notice">{notice}</span>}
         <div className="search-box">
           <input
             type="text"
@@ -261,6 +312,10 @@ function App() {
             </button>
             <button onClick={enterContinuousMode} disabled={files.length === 0}>
               Continuous Input
+            </button>
+            <button onClick={handleRename} disabled={files.length === 0}
+              className={renameArmed ? 'danger-armed-btn' : ''}>
+              {renameArmed ? 'Confirm Rename?' : 'Rename Files'}
             </button>
           </>
         )}

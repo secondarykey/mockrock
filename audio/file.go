@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/csv"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -37,6 +38,12 @@ func InitListFile(dir string) (*ListFile, error) {
 		if err != nil {
 			return rtn, xerrors.Errorf("ListFile.Refresh() error: %w", err)
 		}
+
+		//サイズ・更新日時のキャッシュを永続化（次回起動時のハッシュ計算スキップ用）
+		err = rtn.Save()
+		if err != nil {
+			return rtn, xerrors.Errorf("ListFile.Save() error: %w", err)
+		}
 	}
 
 	return rtn, nil
@@ -62,20 +69,29 @@ func Load(fn string) (*ListFile, error) {
 
 func CreateHash(fn string) string {
 
-	b, err := os.ReadFile(fn)
+	fp, err := os.Open(fn)
 	if err != nil {
 		log.Println(err)
 		return ""
 	}
+	defer fp.Close()
 
-	v := sha256.Sum256(b)
-	return fmt.Sprintf("%x", v)
+	h := sha256.New()
+	if _, err := io.Copy(h, fp); err != nil {
+		log.Println(err)
+		return ""
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
 }
 
 type ListFile struct {
 	Path    string
 	Lines   []*Transcription
 	workMap map[string]*Transcription
+
+	//直近のRefresh()の結果（GUI等が差分を表示するために使用）
+	NewFiles  []string
+	LostFiles []string
 }
 
 type Transcription struct {
@@ -84,6 +100,8 @@ type Transcription struct {
 	Duration float64
 	Favorite bool
 	Text     string
+	Size     int64
+	ModTime  int64 //UnixNano
 }
 
 func (t *Transcription) toLine() []string {
@@ -95,7 +113,15 @@ func (t *Transcription) toLine() []string {
 	if t.Duration > 0 {
 		dur = strconv.FormatFloat(t.Duration, 'f', 1, 64)
 	}
-	return []string{t.Hash, t.FileName, dur, fav, t.Text}
+	size := ""
+	if t.Size > 0 {
+		size = strconv.FormatInt(t.Size, 10)
+	}
+	mod := ""
+	if t.ModTime > 0 {
+		mod = strconv.FormatInt(t.ModTime, 10)
+	}
+	return []string{t.Hash, t.FileName, dur, fav, t.Text, size, mod}
 }
 
 func NewListFile(fn string) *ListFile {
@@ -113,6 +139,10 @@ func NewTranscription(rec []string) *Transcription {
 		t.Duration, _ = strconv.ParseFloat(rec[2], 64)
 		t.Favorite = rec[3] == "1"
 		t.Text = rec[4]
+		if len(rec) >= 7 {
+			t.Size, _ = strconv.ParseInt(rec[5], 10, 64)
+			t.ModTime, _ = strconv.ParseInt(rec[6], 10, 64)
+		}
 	case len(rec) == 4:
 		t.Hash = rec[0]
 		t.FileName = rec[1]
@@ -137,6 +167,10 @@ func LoadTranscription(fn string) *Transcription {
 	t.FileName = filepath.Base(fn)
 	t.Text = ""
 	t.Duration = OggDuration(fn)
+	if info, err := os.Stat(fn); err == nil {
+		t.Size = info.Size()
+		t.ModTime = info.ModTime().UnixNano()
+	}
 	return &t
 }
 
@@ -251,15 +285,30 @@ func (f *ListFile) Create() error {
 		return xerrors.Errorf("findOGGFiles() error:%w", err)
 	}
 
-	f.Lines = make([]*Transcription, len(files))
+	f.Lines = make([]*Transcription, 0, len(files))
 	f.workMap = make(map[string]*Transcription)
 
-	for idx, file := range files {
+	for _, file := range files {
 		t := LoadTranscription(file)
-		f.Lines[idx] = t
+		if t == nil {
+			continue
+		}
+		f.Lines = append(f.Lines, t)
 		f.workMap[t.Hash] = t
 	}
 	return f.Save()
+}
+
+// invalidFileChars はWindowsでファイル名に使用できない文字
+var invalidFileChars = strings.NewReplacer(
+	"\\", "_", "/", "_", ":", "_", "*", "_", "?", "_",
+	"\"", "_", "<", "_", ">", "_", "|", "_",
+)
+
+func sanitizeFileName(v string) string {
+	v = invalidFileChars.Replace(v)
+	//末尾のドット・空白はWindowsで不正
+	return strings.TrimRight(v, " .")
 }
 
 func (f *ListFile) Rename() error {
@@ -275,7 +324,7 @@ func (f *ListFile) Rename() error {
 			return xerrors.Errorf("not found audio file: %w", err)
 		}
 
-		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, line.Text)
+		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, sanitizeFileName(line.Text))
 
 		nn := filepath.Join(dir, nf)
 		if org != nn {
@@ -294,6 +343,25 @@ func (f *ListFile) Rename() error {
 var ErrLost = fmt.Errorf("missing files exist.")
 var ErrRegister = fmt.Errorf("new files.")
 
+// loadTranscriptionCached はファイル名・サイズ・更新日時が前回一致する場合、
+// ファイルを読み込まずに前回のハッシュと時間を再利用する
+func loadTranscriptionCached(fn string, oldByName map[string]*Transcription) *Transcription {
+
+	info, err := os.Stat(fn)
+	if err != nil {
+		return LoadTranscription(fn)
+	}
+
+	name := filepath.Base(fn)
+	if old, ok := oldByName[name]; ok {
+		if old.Hash != "" && old.Size == info.Size() && old.ModTime == info.ModTime().UnixNano() {
+			cp := *old
+			return &cp
+		}
+	}
+	return LoadTranscription(fn)
+}
+
 func (f *ListFile) Refresh() error {
 
 	dir := filepath.Dir(f.Path)
@@ -306,16 +374,25 @@ func (f *ListFile) Refresh() error {
 	oldList := f.Lines
 	oldMap := f.workMap
 
-	f.Lines = make([]*Transcription, len(files))
+	//ファイル名でも引けるようにする（未変更ファイルのハッシュ再計算スキップ用）
+	oldByName := make(map[string]*Transcription, len(oldList))
+	for _, old := range oldList {
+		oldByName[old.FileName] = old
+	}
+
+	f.Lines = make([]*Transcription, 0, len(files))
 	f.workMap = make(map[string]*Transcription)
 
 	hit := make(map[string]*Transcription)
 	newFiles := make([]string, 0)
 
-	for idx, file := range files {
+	for _, file := range files {
 
-		t := LoadTranscription(file)
-		f.Lines[idx] = t
+		t := loadTranscriptionCached(file, oldByName)
+		if t == nil {
+			continue
+		}
+		f.Lines = append(f.Lines, t)
 		f.workMap[t.Hash] = t
 
 		old, ok := oldMap[t.Hash]
@@ -331,6 +408,18 @@ func (f *ListFile) Refresh() error {
 		}
 	}
 
+	lostFiles := make([]string, 0)
+	if len(hit) != len(oldMap) {
+		for _, old := range oldList {
+			if _, ok := hit[old.Hash]; !ok {
+				lostFiles = append(lostFiles, old.FileName)
+			}
+		}
+	}
+
+	f.NewFiles = newFiles
+	f.LostFiles = lostFiles
+
 	err = nil
 	if len(newFiles) != 0 {
 		err = ErrRegister
@@ -341,15 +430,11 @@ func (f *ListFile) Refresh() error {
 		fmt.Println("-------------------------------")
 	}
 
-	if len(hit) != len(oldMap) {
-
-		fmt.Println("lost files --------------------")
+	if len(lostFiles) != 0 {
 		err = ErrLost
-
-		for _, old := range oldList {
-			if _, ok := hit[old.Hash]; !ok {
-				fmt.Println("  " + old.FileName)
-			}
+		fmt.Println("lost files --------------------")
+		for _, n := range lostFiles {
+			fmt.Println("  " + n)
 		}
 		fmt.Println("-------------------------------")
 	}

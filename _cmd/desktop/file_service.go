@@ -1,8 +1,8 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sync"
 
@@ -19,12 +19,23 @@ type FileInfo struct {
 	Favorite bool    `json:"favorite"`
 }
 
+// RefreshResult はディレクトリとTSVの照合結果
+// LostFiles がある場合は保存されていない（保存すると欠落分の記録が消えるため）
+type RefreshResult struct {
+	Files     []FileInfo `json:"files"`
+	NewFiles  []string   `json:"newFiles"`
+	LostFiles []string   `json:"lostFiles"`
+}
+
 type FileService struct {
 	listFile *audio.ListFile
 	port     int
 	secret   string
 	mu       *sync.RWMutex
 	allowed  map[string]struct{}
+
+	//listFileへのアクセス保護（UIスレッドと文字起こしgoroutineの競合対策）
+	dataMu sync.Mutex
 }
 
 func NewFileService(port int, secret string, mu *sync.RWMutex, allowed map[string]struct{}) *FileService {
@@ -36,32 +47,89 @@ func NewFileService(port int, secret string, mu *sync.RWMutex, allowed map[strin
 	}
 }
 
-func (s *FileService) OpenDirectory(dir string) ([]FileInfo, error) {
-	var lf *audio.ListFile
-	var err error
+func (s *FileService) OpenDirectory(dir string) (*RefreshResult, error) {
 
-	tsvPath := filepath.Join(dir, "list.tsv")
-	if _, statErr := os.Stat(tsvPath); statErr == nil {
-		lf, err = audio.Load(tsvPath)
-		if err == nil && len(lf.Lines) == 0 {
-			lf, err = audio.Create(tsvPath)
-		}
-	} else {
-		lf, err = audio.Create(tsvPath)
-	}
-	if err != nil {
+	//読込と同時にファイルシステムと照合する（リネームはハッシュで追跡される）
+	lf, err := audio.InitListFile(dir)
+	if err != nil && !errors.Is(err, audio.ErrRegister) && !errors.Is(err, audio.ErrLost) {
 		return nil, fmt.Errorf("open list: %w", err)
 	}
-	s.listFile = lf
 
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+
+	s.listFile = lf
+	s.registerAllowed()
+
+	//欠落ファイルがなければ差分を保存する
+	if !errors.Is(err, audio.ErrLost) && len(lf.NewFiles) > 0 {
+		if serr := lf.Save(); serr != nil {
+			return nil, fmt.Errorf("save list: %w", serr)
+		}
+	}
+
+	return s.toRefreshResult(), nil
+}
+
+// Refresh はディレクトリを再スキャンしてTSVと照合する
+// 文字起こし済みの値はハッシュ一致で引き継がれる（リネーム追跡）
+func (s *FileService) Refresh() (*RefreshResult, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return nil, fmt.Errorf("no directory opened")
+	}
+
+	err := s.listFile.Refresh()
+	if err != nil && !errors.Is(err, audio.ErrRegister) && !errors.Is(err, audio.ErrLost) {
+		return nil, fmt.Errorf("refresh: %w", err)
+	}
+
+	s.registerAllowed()
+
+	//欠落ファイルがある場合は保存しない（保存すると欠落分の記録が消えるため）
+	if !errors.Is(err, audio.ErrLost) {
+		if serr := s.listFile.Save(); serr != nil {
+			return nil, fmt.Errorf("save list: %w", serr)
+		}
+	}
+
+	return s.toRefreshResult(), nil
+}
+
+// RenameFiles は文字起こしテキストを元に全ファイルを「00001_テキスト.OGG」形式へ一括リネームする
+func (s *FileService) RenameFiles() ([]FileInfo, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return nil, fmt.Errorf("no directory opened")
+	}
+
+	if err := s.listFile.Rename(); err != nil {
+		return nil, fmt.Errorf("rename: %w", err)
+	}
+
+	s.registerAllowed()
+	return s.toFileInfos(), nil
+}
+
+// registerAllowed は現在の一覧を配信許可リストへ登録する（dataMu保持中に呼ぶこと）
+func (s *FileService) registerAllowed() {
 	s.mu.Lock()
-	for _, line := range lf.Lines {
-		path := filepath.Join(lf.Dir(), line.FileName)
+	defer s.mu.Unlock()
+	for _, line := range s.listFile.Lines {
+		path := filepath.Join(s.listFile.Dir(), line.FileName)
 		s.allowed[path] = struct{}{}
 	}
-	s.mu.Unlock()
+}
 
-	return s.toFileInfos(), nil
+// toRefreshResult はdataMu保持中に呼ぶこと
+func (s *FileService) toRefreshResult() *RefreshResult {
+	return &RefreshResult{
+		Files:     s.toFileInfos(),
+		NewFiles:  s.listFile.NewFiles,
+		LostFiles: s.listFile.LostFiles,
+	}
 }
 
 func (s *FileService) SelectDirectory() (string, error) {
@@ -72,6 +140,8 @@ func (s *FileService) SelectDirectory() (string, error) {
 }
 
 func (s *FileService) GetFiles() []FileInfo {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return nil
 	}
@@ -79,6 +149,8 @@ func (s *FileService) GetFiles() []FileInfo {
 }
 
 func (s *FileService) GetFileURL(index int) (string, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return "", fmt.Errorf("no directory opened")
 	}
@@ -91,6 +163,8 @@ func (s *FileService) GetFileURL(index int) (string, error) {
 }
 
 func (s *FileService) UpdateValue(index int, value string) error {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return fmt.Errorf("no directory opened")
 	}
@@ -98,10 +172,14 @@ func (s *FileService) UpdateValue(index int, value string) error {
 		return fmt.Errorf("index out of range")
 	}
 	s.listFile.Lines[index].Text = value
-	return nil
+
+	//自動保存
+	return s.listFile.Save()
 }
 
 func (s *FileService) Save() error {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return fmt.Errorf("no directory opened")
 	}
@@ -109,6 +187,8 @@ func (s *FileService) Save() error {
 }
 
 func (s *FileService) ToggleFavorite(index int) (bool, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return false, fmt.Errorf("no directory opened")
 	}
@@ -116,27 +196,68 @@ func (s *FileService) ToggleFavorite(index int) (bool, error) {
 		return false, fmt.Errorf("index out of range")
 	}
 	s.listFile.Lines[index].Favorite = !s.listFile.Lines[index].Favorite
+
+	//自動保存
+	if err := s.listFile.Save(); err != nil {
+		return false, err
+	}
 	return s.listFile.Lines[index].Favorite, nil
 }
 
 func (s *FileService) FillDurations() []FileInfo {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return nil
 	}
 	dir := s.listFile.Dir()
+	updated := false
 	for _, l := range s.listFile.Lines {
 		if l.Duration == 0 {
 			l.Duration = audio.OggDuration(filepath.Join(dir, l.FileName))
+			updated = true
 		}
+	}
+	if updated {
+		s.listFile.Save()
 	}
 	return s.toFileInfos()
 }
 
 func (s *FileService) GetDir() string {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return ""
 	}
 	return s.listFile.Dir()
+}
+
+// fileNames はディレクトリと現在のファイル名一覧のスナップショットを返す
+// 文字起こしgoroutineがロックを保持せずに巡回するために使用する
+func (s *FileService) fileNames() (string, []string) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return "", nil
+	}
+	names := make([]string, len(s.listFile.Lines))
+	for i, l := range s.listFile.Lines {
+		names[i] = l.FileName
+	}
+	return s.listFile.Dir(), names
+}
+
+func (s *FileService) setText(index int, text string) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil || index < 0 || index >= len(s.listFile.Lines) {
+		return
+	}
+	s.listFile.Lines[index].Text = text
+
+	//1件ごとに保存（一括処理が中断してもここまでの結果を残す）
+	s.listFile.Save()
 }
 
 func (s *FileService) toFileInfos() []FileInfo {

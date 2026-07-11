@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 
 	"github.com/secondarykey/mockrock/transcribe"
@@ -17,11 +16,10 @@ type TranscribeConfig struct {
 }
 
 type TranscribeService struct {
-	fileSvc  *FileService
-	config   TranscribeConfig
-	stopped  atomic.Bool
-	running  atomic.Bool
-	mu       sync.Mutex
+	fileSvc *FileService
+	config  TranscribeConfig
+	stopped atomic.Bool
+	running atomic.Bool
 }
 
 func NewTranscribeService(fileSvc *FileService) *TranscribeService {
@@ -46,16 +44,15 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 	if s.config.Model == "" {
 		return "", fmt.Errorf("model path is required")
 	}
-	if s.fileSvc.listFile == nil {
+	dir, names := s.fileSvc.fileNames()
+	if names == nil {
 		return "", fmt.Errorf("no directory opened")
 	}
-	lines := s.fileSvc.listFile.Lines
-	if index < 0 || index >= len(lines) {
+	if index < 0 || index >= len(names) {
 		return "", fmt.Errorf("index out of range")
 	}
 
-	dir := s.fileSvc.listFile.Dir()
-	oggPath := filepath.Join(dir, lines[index].FileName)
+	oggPath := filepath.Join(dir, names[index])
 
 	cfg := &transcribe.Config{
 		Whisper: s.config.Whisper,
@@ -68,7 +65,7 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 		return "", err
 	}
 
-	lines[index].Text = text
+	s.fileSvc.setText(index, text)
 	return text, nil
 }
 
@@ -76,23 +73,22 @@ func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 	if s.config.Model == "" {
 		return fmt.Errorf("model path is required")
 	}
-	if s.fileSvc.listFile == nil {
+	dir, names := s.fileSvc.fileNames()
+	if names == nil {
 		return fmt.Errorf("no directory opened")
 	}
 	if s.running.Load() {
 		return fmt.Errorf("already running")
 	}
 
-	lines := s.fileSvc.listFile.Lines
-	if startIndex < 0 || startIndex >= len(lines) {
+	if startIndex < 0 || startIndex >= len(names) {
 		startIndex = 0
 	}
 
 	s.running.Store(true)
 	s.stopped.Store(false)
 
-	dir := s.fileSvc.listFile.Dir()
-	total := len(lines)
+	total := len(names)
 
 	cfg := &transcribe.Config{
 		Whisper: s.config.Whisper,
@@ -105,12 +101,12 @@ func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 
 		app := application.Get()
 		for i := startIndex; i < total; i++ {
-			line := lines[i]
+			name := names[i]
 			if s.stopped.Load() {
 				app.Event.Emit("transcribe-progress", map[string]any{
 					"index":  i,
 					"total":  total,
-					"file":   line.FileName,
+					"file":   name,
 					"status": "stopped",
 				})
 				break
@@ -119,34 +115,34 @@ func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 			app.Event.Emit("transcribe-progress", map[string]any{
 				"index":  i,
 				"total":  total,
-				"file":   line.FileName,
+				"file":   name,
 				"status": "processing",
 			})
 
-			oggPath := filepath.Join(dir, line.FileName)
+			oggPath := filepath.Join(dir, name)
 			text, err := transcribe.TranscribeFile(cfg, oggPath)
 			if err != nil {
 				app.Event.Emit("transcribe-progress", map[string]any{
 					"index":  i,
 					"total":  total,
-					"file":   line.FileName,
+					"file":   name,
 					"status": "error",
 					"error":  err.Error(),
 				})
 				continue
 			}
 
-			line.Text = text
+			s.fileSvc.setText(i, text)
 			app.Event.Emit("transcribe-progress", map[string]any{
 				"index":  i,
 				"total":  total,
-				"file":   line.FileName,
+				"file":   name,
 				"status": "done",
 				"text":   text,
 			})
 		}
 
-		s.fileSvc.listFile.Save()
+		s.fileSvc.Save()
 		app.Event.Emit("transcribe-complete", nil)
 	}()
 

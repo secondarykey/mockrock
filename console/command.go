@@ -138,15 +138,21 @@ func (c *Console) runCommand(cmd string) (bool, error) {
 		}
 		fmt.Printf("continue = %t\n", c.tranContinue)
 		return true, nil
-	case c.isCommand(cmd, "play"):
-		c.play()
+	case cmd == "play":
+		err := c.play()
+		if err != nil {
+			return true, xerrors.Errorf("play() error: %w", err)
+		}
+		return true, nil
+	case cmd == "stop":
+		c.stopTranscription()
 		return true, nil
 	}
 	return false, nil
 }
 
 func (c *Console) isCommand(cmd string, name string) bool {
-	return strings.Index(cmd, name) == 0
+	return cmd == name || strings.HasPrefix(cmd, name+" ")
 }
 
 func (c *Console) runTran(cmd string) (bool, error) {
@@ -162,7 +168,6 @@ func (c *Console) runTran(cmd string) (bool, error) {
 		//値の更新
 		return true, c.updateTranscription(cmd)
 	}
-	return false, nil
 }
 
 func (c *Console) PrintList() {

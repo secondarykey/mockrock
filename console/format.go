@@ -18,7 +18,7 @@ func (v RuneFormat) Format(s fmt.State, verb rune) {
 		if ok {
 			io.WriteString(s, v.cut(w, s.Flag('-')))
 		} else {
-			io.WriteString(s, string(w))
+			io.WriteString(s, string(v))
 		}
 	}
 }
@@ -70,17 +70,12 @@ func (v DurationFormat) getValue(nano float64, verb rune) float64 {
 
 	hour := min / 60
 	if verb == 'H' {
-		return min
+		return hour
 	}
 
 	day := hour / 24
 	if verb == 'D' {
 		return day
-	}
-
-	mon := day / 30
-	if verb == 'M' {
-		return mon
 	}
 
 	y := day / 365
@@ -91,14 +86,14 @@ func (v DurationFormat) getValue(nano float64, verb rune) float64 {
 	return -1
 }
 
-var fmtFlags = []int{'+', '-', '#', ' ', '0'}
+var fmtFlags = []rune{'+', '-', '#', ' ', '0'}
 
 func (v DurationFormat) Format(s fmt.State, verb rune) {
 
 	nano := int64(v)
 	val := v.getValue(float64(nano), verb)
 	if val < 0 {
-		io.WriteString(s, fmt.Sprintf("Format Not Supported.[%s]", verb))
+		io.WriteString(s, fmt.Sprintf("Format Not Supported.[%c]", verb))
 		return
 	}
 
@@ -106,7 +101,7 @@ func (v DurationFormat) Format(s fmt.State, verb rune) {
 
 	flag := ""
 	for _, f := range fmtFlags {
-		if s.Flag(f) {
+		if s.Flag(int(f)) {
 			flag += string(f)
 		}
 	}
@@ -127,5 +122,5 @@ func (v DurationFormat) Format(s fmt.State, verb rune) {
 	ft += "f"
 
 	//精度合わせ
-	fmt.Fprintf(s, fmt.Sprintf(ft, val))
+	fmt.Fprintf(s, ft, val)
 }

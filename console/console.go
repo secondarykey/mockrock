@@ -33,7 +33,7 @@ type Console struct {
 	autoSave     bool //変更時保存を行うか？
 
 	player *audio.Player
-	stopCh chan bool
+	stopCh chan struct{} //再生監視goroutineの停止用（セッション毎に作り直す）
 }
 
 func NewConsole(lf *audio.ListFile) *Console {
@@ -44,7 +44,6 @@ func NewConsole(lf *audio.ListFile) *Console {
 	cons.tranLoop = 2
 	cons.tranContinue = true
 	cons.autoSave = true
-	cons.stopCh = make(chan bool)
 	return &cons
 }
 
@@ -59,10 +58,13 @@ func (c *Console) PrintCurret(out io.Writer) {
 		m = c.listFile.FileName()
 	}
 	//入力待ち
-	fmt.Fprintf(out, m+"> ")
+	fmt.Fprintf(out, "%s> ", m)
 }
 
 func (c *Console) startTranscription() error {
+
+	//直前の再生が残っていれば止める
+	c.stopTranscription()
 
 	var err error
 	c.player, err = c.createPlayer()
@@ -71,36 +73,35 @@ func (c *Console) startTranscription() error {
 	}
 
 	c.player.Play()
+
+	stop := make(chan struct{})
+	c.stopCh = stop
+	player := c.player
+
 	go func() {
 
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 
-		flag := false
 		cnt := 0
 
 		for {
 			select {
-			case flag = <-c.stopCh:
-				break
+			case <-stop:
+				return
 			case <-tick.C:
 				if c.tranLoop >= 0 {
-					if !c.player.IsPlaying() {
+					if !player.IsPlaying() {
 						if cnt == 0 {
-							c.player.Seek(0)
+							player.Seek(0)
 						}
 						cnt++
 						if cnt > c.tranLoop {
-							c.player.Play()
+							player.Play()
 							cnt = 0
 						}
 					}
 				}
-			default:
-			}
-
-			if flag {
-				break
 			}
 		}
 	}()
@@ -109,9 +110,14 @@ func (c *Console) startTranscription() error {
 }
 
 func (c *Console) stopTranscription() error {
-	c.stopCh <- true
-	c.player.Close()
-	c.player = nil
+	if c.stopCh != nil {
+		close(c.stopCh)
+		c.stopCh = nil
+	}
+	if c.player != nil {
+		c.player.Close()
+		c.player = nil
+	}
 	return nil
 }
 
@@ -129,12 +135,28 @@ func (c *Console) replay() error {
 
 func (c *Console) moveTranscription(v int) error {
 	c.stopTranscription()
+
+	leng := len(c.listFile.Lines)
+	if leng == 0 {
+		return fmt.Errorf("no audio files")
+	}
+
+	//範囲外に移動しないように補正
 	c.tranCurrent += v
+	if c.tranCurrent < 1 {
+		c.tranCurrent = 1
+	} else if c.tranCurrent > leng {
+		c.tranCurrent = leng
+	}
+
 	return c.startTranscription()
 }
 
 func (c *Console) updateTranscription(v string) error {
 	idx := c.tranCurrent - 1
+	if idx < 0 || idx >= len(c.listFile.Lines) {
+		return fmt.Errorf("current[%d] is out of range(1-%d)", c.tranCurrent, len(c.listFile.Lines))
+	}
 	c.listFile.Lines[idx].Text = v
 	if c.autoSave {
 		c.listFile.Save()
@@ -150,6 +172,9 @@ func (c *Console) getDirectory() string {
 func (c *Console) createPlayer() (*audio.Player, error) {
 
 	idx := c.tranCurrent - 1
+	if idx < 0 || idx >= len(c.listFile.Lines) {
+		return nil, fmt.Errorf("current[%d] is out of range(1-%d)", c.tranCurrent, len(c.listFile.Lines))
+	}
 	l := c.listFile.Lines[idx]
 
 	dir := c.getDirectory()
@@ -171,7 +196,7 @@ func Start(dir string, out io.Writer) error {
 	//リストファイルを作成
 	lf, err := audio.InitListFile(dir)
 	if err != nil {
-		if errors.Is(err, audio.ErrRegister) || errors.Is(err, audio.ErrRegister) {
+		if errors.Is(err, audio.ErrRegister) || errors.Is(err, audio.ErrLost) {
 			err = lf.Save()
 			if err != nil {
 				return xerrors.Errorf("ListFile.Save() error: %w", err)
@@ -324,7 +349,12 @@ func (c *Console) Change(fn string) error {
 	return nil
 }
 
+// play は現在位置から連続再生を行う
+// 再生終了を検知すると次のファイルへ進み、最後まで再生すると停止する
 func (c *Console) play() error {
+
+	//直前の再生が残っていれば止める
+	c.stopTranscription()
 
 	var err error
 	c.player, err = c.createPlayer()
@@ -333,30 +363,44 @@ func (c *Console) play() error {
 	}
 
 	c.player.Play()
+
+	stop := make(chan struct{})
+	c.stopCh = stop
+
 	go func() {
 
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 
-		flag := false
-
 		for {
-			fmt.Println("???")
 			select {
-			case flag = <-c.stopCh:
-				fmt.Println("???")
-				break
+			case <-stop:
+				return
 			case <-tick.C:
-				fmt.Println("next")
-				c.nextTranscription()
-			default:
-			}
 
-			if flag {
-				break
+				if c.player.IsPlaying() {
+					continue
+				}
+
+				//最後まで再生したら終了
+				if c.tranCurrent >= len(c.listFile.Lines) {
+					return
+				}
+
+				//次のファイルへ
+				c.player.Close()
+				c.tranCurrent++
+
+				p, err := c.createPlayer()
+				if err != nil {
+					fmt.Println(err)
+					return
+				}
+				c.player = p
+				p.Play()
 			}
 		}
 	}()
 
-	return err
+	return nil
 }

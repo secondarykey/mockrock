@@ -215,12 +215,17 @@ func runWhisper(whisperPath, modelPath, wavPath, lang string) (string, error) {
 }
 
 func fileHash(path string) string {
-	b, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
-	v := sha256.Sum256(b)
-	return fmt.Sprintf("%x", v)
+	defer f.Close()
+
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
 }
 
 func saveTSV(path string, lines []*line) error {

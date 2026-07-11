@@ -3,14 +3,16 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 export function GetConfig(): $CancellablePromise<$models.TranscribeConfig> {
-    return $Call.ByID(1348893532);
+    return $Call.ByID(1348893532).then(($result: any) => {
+        return $$createType0($result);
+    });
 }
 
 export function SelectModelFile(): $CancellablePromise<string> {
@@ -36,3 +38,6 @@ export function TranscribeFrom(startIndex: number): $CancellablePromise<void> {
 export function TranscribeOne(index: number): $CancellablePromise<string> {
     return $Call.ByID(2635038755, index);
 }
+
+// Private type creation functions
+const $$createType0 = $models.TranscribeConfig.createFrom;

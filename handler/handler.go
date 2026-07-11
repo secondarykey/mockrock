@@ -20,10 +20,15 @@ import (
 var orgEmbed embed.FS
 
 var static fs.FS
+var indexTmpl *template.Template
 
 func init() {
 	var err error
 	static, err = fs.Sub(orgEmbed, "_embed")
+	if err != nil {
+		panic(err)
+	}
+	indexTmpl, err = template.ParseFS(static, "index.tmpl")
 	if err != nil {
 		panic(err)
 	}
@@ -37,10 +42,6 @@ func Register() error {
 }
 
 func indexHandler(w http.ResponseWriter, r *http.Request) {
-	t, err := template.ParseFS(static, "index.tmpl")
-	if err != nil {
-		panic(err.Error())
-	}
 
 	conf := config.Get()
 	dir := conf.Dir
@@ -54,8 +55,8 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 		Ext string
 	}{dir, "OGG"}
 
-	if err := t.Execute(w, dto); err != nil {
-		panic(err.Error())
+	if err := indexTmpl.Execute(w, dto); err != nil {
+		log.Println("template.Execute() error:", err)
 	}
 }
 
@@ -69,14 +70,16 @@ func getDefaultDir() string {
 
 func writeJSON(w http.ResponseWriter, v interface{}) {
 
-	w.WriteHeader(200)
-
 	b, err := json.Marshal(v)
 	if err != nil {
-		log.Println("json.Unmarshal() error:", err)
+		log.Println("json.Marshal() error:", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
 	}
 
-	w.Header().Add("Content-Type", "application/json")
+	//WriteHeader()後のヘッダー設定は無効になるため、先に設定する
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
 
 	_, err = w.Write(b)
 	if err != nil {

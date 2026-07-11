@@ -8,18 +8,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Run
 
+The mains under `_cmd/` are standalone tools: multiple `main()` functions share a directory, so `go build ./_cmd/` does NOT compile. Run each tool as a single file with `go run` (see README.md "ツール群" for the full list):
+
 ```bash
-# Build the console transcription tool
-go build -o mockrock.exe ./_cmd/
+# Console mode (interactive, reads from stdin)
+go run _cmd/main.go [dir]
 
-# Build the web UI server (alternative entry point)
-go build -o mockrock-web.exe ./_cmd/mockrock/
+# Web server mode
+go run _cmd/mockrock/main.go -s localhost -p 8080
 
-# Run console mode (interactive, reads from stdin)
-./mockrock.exe
+# Batch transcription via whisper.cpp (normal package — buildable)
+go build -o transcribe.exe ./_cmd/transcribe/
 
-# Run web server mode
-./mockrock-web.exe -s localhost -p 8080
+# Desktop app (separate Go module, Wails v3; needs frontend/dist built)
+cd _cmd/desktop && wails3 build
+
+# Verify library packages
+go build ./... && go vet ./...
 ```
 
 No test files exist in this project. The project uses Go 1.18 with no linter configuration.
@@ -43,7 +48,7 @@ The project has two entry points and operates in two modes:
 
 ### Key data flow
 
-`ListFile` is the central data structure: it scans a directory for `*.OGG` files, hashes each file, and maintains a TSV (`list.tsv`) mapping hash → filename → transcription value → description. `Refresh()` reconciles the TSV against the current filesystem, preserving transcriptions for files that were renamed (matched by hash).
+`ListFile` is the central data structure: it scans a directory for `*.OGG` files, hashes each file, and maintains a TSV (`list.tsv`) with columns hash / filename / duration / favorite / text / size / modtime. `Refresh()` reconciles the TSV against the current filesystem, preserving transcriptions for files that were renamed (matched by hash). Size and modtime act as a cache: files whose name/size/modtime are unchanged skip re-hashing on startup. Older TSV layouts (≤5 columns, or the 3-column output of the transcribe command) still load and are migrated on save.
 
 ## Language
 

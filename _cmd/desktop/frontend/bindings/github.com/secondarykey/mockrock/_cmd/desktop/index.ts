@@ -8,7 +8,8 @@ export {
     TranscribeService
 };
 
-export type {
+export {
     FileInfo,
+    RefreshResult,
     TranscribeConfig
 } from "./models.js";

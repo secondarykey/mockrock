@@ -3,14 +3,16 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
-export function FillDurations(): $CancellablePromise<$models.FileInfo[] | null> {
-    return $Call.ByID(1019786847);
+export function FillDurations(): $CancellablePromise<$models.FileInfo[]> {
+    return $Call.ByID(1019786847).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 export function GetDir(): $CancellablePromise<string> {
@@ -21,12 +23,35 @@ export function GetFileURL(index: number): $CancellablePromise<string> {
     return $Call.ByID(966900340, index);
 }
 
-export function GetFiles(): $CancellablePromise<$models.FileInfo[] | null> {
-    return $Call.ByID(4197499824);
+export function GetFiles(): $CancellablePromise<$models.FileInfo[]> {
+    return $Call.ByID(4197499824).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
-export function OpenDirectory(dir: string): $CancellablePromise<$models.FileInfo[] | null> {
-    return $Call.ByID(3253088654, dir);
+export function OpenDirectory(dir: string): $CancellablePromise<$models.RefreshResult | null> {
+    return $Call.ByID(3253088654, dir).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * Refresh はディレクトリを再スキャンしてTSVと照合する
+ * 文字起こし済みの値はハッシュ一致で引き継がれる（リネーム追跡）
+ */
+export function Refresh(): $CancellablePromise<$models.RefreshResult | null> {
+    return $Call.ByID(3536164366).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * RenameFiles は文字起こしテキストを元に全ファイルを「00001_テキスト.OGG」形式へ一括リネームする
+ */
+export function RenameFiles(): $CancellablePromise<$models.FileInfo[]> {
+    return $Call.ByID(439194492).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 export function Save(): $CancellablePromise<void> {
@@ -44,3 +69,9 @@ export function ToggleFavorite(index: number): $CancellablePromise<boolean> {
 export function UpdateValue(index: number, value: string): $CancellablePromise<void> {
     return $Call.ByID(2740447955, index, value);
 }
+
+// Private type creation functions
+const $$createType0 = $models.FileInfo.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.RefreshResult.createFrom;
+const $$createType3 = $Create.Nullable($$createType2);
