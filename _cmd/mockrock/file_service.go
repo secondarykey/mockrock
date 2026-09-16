@@ -97,7 +97,7 @@ func (s *FileService) Refresh() (*RefreshResult, error) {
 	return s.toRefreshResult(), nil
 }
 
-// RenameFiles は文字起こしテキストを元に全ファイルを「00001_テキスト.OGG」形式へ一括リネームする
+// RenameFiles は文字起こしテキストを元に全ファイルを「00001_テキスト.拡張子」形式へ一括リネームする
 func (s *FileService) RenameFiles() ([]FileInfo, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
@@ -214,7 +214,7 @@ func (s *FileService) FillDurations() []FileInfo {
 	updated := false
 	for _, l := range s.listFile.Lines {
 		if l.Duration == 0 {
-			l.Duration = audio.OggDuration(filepath.Join(dir, l.FileName))
+			l.Duration = audio.Duration(filepath.Join(dir, l.FileName))
 			updated = true
 		}
 	}

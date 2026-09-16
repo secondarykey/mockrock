@@ -2,6 +2,7 @@ package audio
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -166,12 +167,20 @@ func LoadTranscription(fn string) *Transcription {
 	t.Hash = code
 	t.FileName = filepath.Base(fn)
 	t.Text = ""
-	t.Duration = OggDuration(fn)
+	t.Duration = Duration(fn)
 	if info, err := os.Stat(fn); err == nil {
 		t.Size = info.Size()
 		t.ModTime = info.ModTime().UnixNano()
 	}
 	return &t
+}
+
+// Duration は音声ファイルの再生時間（秒）を拡張子に応じて取得する
+func Duration(fn string) float64 {
+	if strings.EqualFold(filepath.Ext(fn), ".wav") {
+		return WavDuration(fn)
+	}
+	return OggDuration(fn)
 }
 
 func OggDuration(fn string) float64 {
@@ -191,6 +200,73 @@ func OggDuration(fn string) float64 {
 		return 0
 	}
 	return float64(samples) / float64(rate)
+}
+
+// WavDuration はRIFFヘッダーを読んでWAVの再生時間（秒）を返す。
+// fmtチャンクのバイトレートとdataチャンクのサイズから算出する。
+func WavDuration(fn string) float64 {
+
+	f, err := os.Open(fn)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+
+	var riff struct {
+		ID   [4]byte
+		Size uint32
+		Type [4]byte
+	}
+	if err := binary.Read(f, binary.LittleEndian, &riff); err != nil {
+		return 0
+	}
+	if string(riff.ID[:]) != "RIFF" || string(riff.Type[:]) != "WAVE" {
+		return 0
+	}
+
+	var byteRate uint32
+	for {
+		var head struct {
+			ID   [4]byte
+			Size uint32
+		}
+		if err := binary.Read(f, binary.LittleEndian, &head); err != nil {
+			return 0
+		}
+
+		switch string(head.ID[:]) {
+		case "fmt ":
+			var format struct {
+				Tag        uint16
+				Channels   uint16
+				SampleRate uint32
+				ByteRate   uint32
+				BlockAlign uint16
+				Bits       uint16
+			}
+			if err := binary.Read(f, binary.LittleEndian, &format); err != nil {
+				return 0
+			}
+			byteRate = format.ByteRate
+			//fmtチャンクが16バイトより大きい場合は残りを読み飛ばす
+			if rest := int64(head.Size) - 16; rest > 0 {
+				if _, err := f.Seek(rest, io.SeekCurrent); err != nil {
+					return 0
+				}
+			}
+		case "data":
+			if byteRate == 0 {
+				return 0
+			}
+			return float64(head.Size) / float64(byteRate)
+		default:
+			//チャンクは2バイト境界に揃うためサイズが奇数なら1バイト多く読み飛ばす
+			skip := int64(head.Size) + int64(head.Size%2)
+			if _, err := f.Seek(skip, io.SeekCurrent); err != nil {
+				return 0
+			}
+		}
+	}
 }
 
 func (f *ListFile) Load() error {
@@ -254,9 +330,23 @@ func (f *ListFile) Save() error {
 	return nil
 }
 
-// findOGGFiles returns all files in dir with a ".ogg" extension,
-// matched case-insensitively (so both "*.OGG" and "*.ogg" are found).
-func findOGGFiles(dir string) ([]string, error) {
+// audioExts は一覧の対象とする音声ファイルの拡張子（小文字・大文字は問わない）
+var audioExts = []string{".ogg", ".wav"}
+
+// IsAudioFile はファイル名が対象の音声ファイルかどうかを返す
+func IsAudioFile(name string) bool {
+	ext := filepath.Ext(name)
+	for _, v := range audioExts {
+		if strings.EqualFold(ext, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// findAudioFiles はdir直下の対象音声ファイル（OGG/WAV）を返す。
+// 拡張子は大文字小文字を区別しないため「*.OGG」「*.ogg」の双方が対象になる。
+func findAudioFiles(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, xerrors.Errorf("os.ReadDir() error: %w", err)
@@ -267,7 +357,7 @@ func findOGGFiles(dir string) ([]string, error) {
 		if e.IsDir() {
 			continue
 		}
-		if !strings.EqualFold(filepath.Ext(e.Name()), ".ogg") {
+		if !IsAudioFile(e.Name()) {
 			continue
 		}
 		files = append(files, filepath.Join(dir, e.Name()))
@@ -280,9 +370,9 @@ func (f *ListFile) Create() error {
 
 	dir := filepath.Dir(f.Path)
 
-	files, err := findOGGFiles(dir)
+	files, err := findAudioFiles(dir)
 	if err != nil {
-		return xerrors.Errorf("findOGGFiles() error:%w", err)
+		return xerrors.Errorf("findAudioFiles() error:%w", err)
 	}
 
 	f.Lines = make([]*Transcription, 0, len(files))
@@ -325,7 +415,8 @@ func (f *ListFile) Rename() error {
 			return xerrors.Errorf("not found audio file: %w", err)
 		}
 
-		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, SanitizeFileName(line.Text))
+		//拡張子は元のファイルのものを引き継ぐ（OGG/WAVが混在しうるため）
+		nf := fmt.Sprintf("%05d_%s%s", idx+1, SanitizeFileName(line.Text), filepath.Ext(line.FileName))
 
 		nn := filepath.Join(dir, nf)
 		if org != nn {
@@ -367,9 +458,9 @@ func (f *ListFile) Refresh() error {
 
 	dir := filepath.Dir(f.Path)
 
-	files, err := findOGGFiles(dir)
+	files, err := findAudioFiles(dir)
 	if err != nil {
-		return xerrors.Errorf("findOGGFiles() error:%w", err)
+		return xerrors.Errorf("findAudioFiles() error:%w", err)
 	}
 
 	oldList := f.Lines

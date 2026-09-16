@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**mockrock** is a desktop app (Wails v3) for transcribing audio files (OGG/Vorbis). It lists audio files in a directory, plays them in the browser view, and stores transcription text in a TSV list file. Batch auto-transcription is available via whisper.cpp.
+**mockrock** is a desktop app (Wails v3) for transcribing audio files (OGG/Vorbis and WAV). It lists audio files in a directory, plays them in the browser view, and stores transcription text in a TSV list file. Batch auto-transcription is available via whisper.cpp.
 
 The former console REPL mode, web server mode, and transcribe CLI were superseded by the desktop app and removed (recoverable from git history, last present at tag-less commit `1e1a0bd` and earlier).
 
@@ -28,7 +28,7 @@ No test files exist in this project. No linter configuration.
 ## Architecture
 
 - `audio/` — TSV list file management (`ListFile`, `Transcription`). Files are identified by SHA-256 hash, enabling rename tracking. No playback code here (playback happens in the frontend via `<audio>`).
-- `transcribe/` — whisper.cpp integration: OGG→WAV conversion (mono, 16 kHz), whisper-cli invocation, result capture.
+- `transcribe/` — whisper.cpp integration: OGG→WAV conversion (mono, 16 kHz), whisper-cli invocation, result capture. Also detects and cuts dialogue segments out of video files (`DetectSegments` / `CutSegment`, used by `_cmd/mp4split.go`).
 - `_cmd/mockrock/` — Wails v3 app, **separate Go module** (`replace`d to the repo root). Go services:
   - `FileService` — directory open/refresh, TSV persistence (autosaves on every mutation), favorite/text updates, bulk rename, and a local media HTTP server whitelist (`127.0.0.1` + random port + token + path allowlist; audio is streamed to the frontend `<audio>` tag).
   - `TranscribeService` — single/batch whisper transcription in a background goroutine, progress via Wails events (`transcribe-progress`, `transcribe-complete`). All list mutations go through `FileService` lock-guarded helpers (`fileNames`/`setText`) — do not touch `listFile.Lines` directly from goroutines.
@@ -36,7 +36,7 @@ No test files exist in this project. No linter configuration.
 
 ### Key data flow
 
-`ListFile` is the central data structure: it scans a directory for `*.OGG` files, hashes each file, and maintains a TSV (`list.tsv`) with columns hash / filename / duration / favorite / text / size / modtime. `Refresh()` reconciles the TSV against the current filesystem, preserving transcriptions for files that were renamed (matched by hash), and records diffs in `NewFiles` / `LostFiles`. Size and modtime act as a cache: files whose name/size/modtime are unchanged skip re-hashing. Older TSV layouts (≤5 columns, or the 3-column output of the old transcribe CLI) still load and are migrated on save.
+`ListFile` is the central data structure: it scans a directory for `*.OGG` / `*.wav` files (extension matched case-insensitively), hashes each file, and maintains a TSV (`list.tsv`) with columns hash / filename / duration / favorite / text / size / modtime. `Refresh()` reconciles the TSV against the current filesystem, preserving transcriptions for files that were renamed (matched by hash), and records diffs in `NewFiles` / `LostFiles`. Size and modtime act as a cache: files whose name/size/modtime are unchanged skip re-hashing. Older TSV layouts (≤5 columns, or the 3-column output of the old transcribe CLI) still load and are migrated on save.
 
 **Data preservation rule:** never drop existing transcriptions when reconciling — desktop `Refresh` deliberately skips auto-save when files are missing so the TSV keeps their records until the user saves.
 
