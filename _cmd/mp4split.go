@@ -169,9 +169,10 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup, force b
 
 	for i, seg := range segs {
 
-		name := fmt.Sprintf("%05d_%s.wav", i+1, trimRunes(audio.SanitizeFileName(seg.Text), maxNameRunes))
-		//テキストが記号のみでサニタイズ後に空になった場合は連番だけにする
-		if strings.HasSuffix(name, "_.wav") {
+		//サニタイズ後のテキストが空になった場合のみ連番だけの名前にする
+		label := trimRunes(audio.SanitizeFileName(seg.Text), maxNameRunes)
+		name := fmt.Sprintf("%05d_%s.wav", i+1, label)
+		if label == "" {
 			name = fmt.Sprintf("%05d.wav", i+1)
 		}
 		path := filepath.Join(outDir, name)

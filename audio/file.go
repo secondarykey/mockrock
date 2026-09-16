@@ -398,8 +398,8 @@ var invalidFileChars = strings.NewReplacer(
 // SanitizeFileName はファイル名に使用できない文字を置換する
 func SanitizeFileName(v string) string {
 	v = invalidFileChars.Replace(v)
-	//末尾のドット・空白はWindowsで不正
-	return strings.TrimRight(v, " .")
+	//末尾のドット・空白はWindowsで不正。置換で生じた末尾のアンダースコアも落とす
+	return strings.TrimRight(v, " ._")
 }
 
 func (f *ListFile) Rename() error {
