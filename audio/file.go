@@ -305,7 +305,8 @@ var invalidFileChars = strings.NewReplacer(
 	"\"", "_", "<", "_", ">", "_", "|", "_",
 )
 
-func sanitizeFileName(v string) string {
+// SanitizeFileName はファイル名に使用できない文字を置換する
+func SanitizeFileName(v string) string {
 	v = invalidFileChars.Replace(v)
 	//末尾のドット・空白はWindowsで不正
 	return strings.TrimRight(v, " .")
@@ -324,7 +325,7 @@ func (f *ListFile) Rename() error {
 			return xerrors.Errorf("not found audio file: %w", err)
 		}
 
-		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, sanitizeFileName(line.Text))
+		nf := fmt.Sprintf("%05d_%s.OGG", idx+1, SanitizeFileName(line.Text))
 
 		nn := filepath.Join(dir, nf)
 		if org != nn {

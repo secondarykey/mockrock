@@ -1,0 +1,154 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/secondarykey/mockrock/audio"
+	"github.com/secondarykey/mockrock/transcribe"
+	"golang.org/x/xerrors"
+)
+
+// mp4split はMP4等の動画から台詞のある区間だけをWAVとして切り出すツール。
+//
+//	go run _cmd/mp4split.go -m <model.bin> [options] <movie.mp4>
+//
+// whisperのタイムスタンプ付き結果(-oj)を台詞区間として扱い、
+// 各区間をffmpegで切り出した上で list.tsv（デスクトップアプリと同じ形式）を書き出す。
+
+// maxNameRunes は出力ファイル名に含める文字起こしテキストの最大文字数
+const maxNameRunes = 60
+
+func main() {
+
+	ffmpegPath := flag.String("ffmpeg", "ffmpeg", "path to ffmpeg")
+	whisperPath := flag.String("whisper", "whisper-cli", "path to whisper-cli")
+	model := flag.String("m", "", "path to the ggml model file (required)")
+	lang := flag.String("l", "ja", "spoken language")
+	outDir := flag.String("o", "", "output directory (default: <file>_wav next to the input file)")
+	minDur := flag.Float64("min", 0.2, "drop segments shorter than this (seconds)")
+	maxGap := flag.Float64("gap", 0, "merge adjacent segments closer than this (seconds, 0: never merge)")
+	pad := flag.Float64("pad", 0.1, "padding added before and after each segment (seconds)")
+	vadModel := flag.String("vad", "", "path to a VAD model (enables whisper VAD)")
+	sns := flag.Bool("sns", false, "suppress non-speech tokens")
+	trim := flag.Bool("trim", true, "trim silence from the head and tail of each segment")
+	noise := flag.Float64("noise", -40, "volume treated as silence (dB)")
+	silence := flag.Float64("silence", 0.3, "minimum length treated as silence (seconds)")
+	dryRun := flag.Bool("n", false, "detect segments only, do not write files")
+	flag.Parse()
+
+	if flag.NArg() != 1 || *model == "" {
+		fmt.Fprintf(os.Stderr, "usage: mp4split -m <model.bin> [options] <movie.mp4>\n")
+		flag.PrintDefaults()
+		os.Exit(2)
+	}
+
+	err := run(flag.Arg(0), *outDir, &transcribe.SplitConfig{
+		FFmpeg:            *ffmpegPath,
+		Whisper:           *whisperPath,
+		Model:             *model,
+		Lang:              *lang,
+		VADModel:          *vadModel,
+		SuppressNonSpeech: *sns,
+		MinDuration:       *minDur,
+		MaxGap:            *maxGap,
+		Pad:               *pad,
+		TrimSilence:       *trim,
+		NoiseDB:           *noise,
+		MinSilence:        *silence,
+		Log:               os.Stderr,
+	}, *dryRun)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "\nerror: %+v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
+
+	if _, err := os.Stat(src); err != nil {
+		return xerrors.Errorf("input file: %w", err)
+	}
+
+	if outDir == "" {
+		base := strings.TrimSuffix(src, filepath.Ext(src))
+		outDir = base + "_wav"
+	}
+
+	fmt.Printf("detecting segments: %s\n", src)
+
+	segs, err := transcribe.DetectSegments(cfg, src)
+	if err != nil {
+		return xerrors.Errorf("transcribe.DetectSegments() error: %w", err)
+	}
+	if len(segs) == 0 {
+		return xerrors.Errorf("no dialogue segments found")
+	}
+
+	fmt.Printf("found %d segments\n", len(segs))
+
+	if dryRun {
+		for i, s := range segs {
+			fmt.Printf("[%05d] %7.2f - %7.2f (%5.2fs) %s\n", i+1, s.Start, s.End, s.Duration(), s.Text)
+		}
+		return nil
+	}
+
+	err = os.MkdirAll(outDir, 0755)
+	if err != nil {
+		return xerrors.Errorf("os.MkdirAll() error: %w", err)
+	}
+
+	list := audio.NewListFile(filepath.Join(outDir, "list.tsv"))
+	list.Lines = make([]*audio.Transcription, 0, len(segs))
+
+	for i, seg := range segs {
+
+		name := fmt.Sprintf("%05d_%s.wav", i+1, trimRunes(audio.SanitizeFileName(seg.Text), maxNameRunes))
+		//テキストが記号のみでサニタイズ後に空になった場合は連番だけにする
+		if strings.HasSuffix(name, "_.wav") {
+			name = fmt.Sprintf("%05d.wav", i+1)
+		}
+		path := filepath.Join(outDir, name)
+
+		fmt.Printf("\r[%d/%d] %s", i+1, len(segs), name)
+
+		wrote, err := transcribe.CutSegment(cfg, src, path, seg)
+		if err != nil {
+			return xerrors.Errorf("transcribe.CutSegment() error: %w", err)
+		}
+
+		tran := &audio.Transcription{
+			Hash:     audio.CreateHash(path),
+			FileName: name,
+			Duration: wrote.End - wrote.Start,
+			Text:     seg.Text,
+		}
+		if info, err := os.Stat(path); err == nil {
+			tran.Size = info.Size()
+			tran.ModTime = info.ModTime().UnixNano()
+		}
+		list.Lines = append(list.Lines, tran)
+	}
+	fmt.Println()
+
+	err = list.Save()
+	if err != nil {
+		return xerrors.Errorf("ListFile.Save() error: %w", err)
+	}
+
+	fmt.Printf("saved: %s\n", list.Path)
+	return nil
+}
+
+// trimRunes は文字数（ルーン数）で文字列を切り詰める
+func trimRunes(v string, max int) string {
+	r := []rune(v)
+	if len(r) <= max {
+		return v
+	}
+	return string(r[:max])
+}

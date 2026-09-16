@@ -52,11 +52,12 @@ wails3 build                   # ビルド
 
 | ファイル | 役割 | 実行例 |
 |----------|------|--------|
+| `_cmd/mp4split.go` | MP4 等の動画から台詞のある区間だけを WAV として切り出し、`list.tsv` を出力する | `go run _cmd/mp4split.go -m <model.bin> <動画ファイル>` |
 
 ## パッケージ構成
 
 - `audio/` — TSV リストファイル管理（`ListFile` / `Transcription`）。SHA-256 ハッシュでファイルを識別しリネームを追跡
-- `transcribe/` — whisper.cpp 連携（OGG→WAV 変換・実行・結果取得）
+- `transcribe/` — whisper.cpp 連携（OGG→WAV 変換・実行・結果取得）。動画からの台詞区間検出・切り出しも担当
 - `_cmd/mockrock/` — Wails v3 アプリ本体（独立モジュール、上記2パッケージを利用）
 
 ## リストファイル形式
