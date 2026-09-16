@@ -36,6 +36,7 @@ func main() {
 	vadModel := flag.String("vad", "", "path to a VAD model (enables whisper VAD)")
 	sns := flag.Bool("sns", false, "suppress non-speech tokens")
 	keepCtx := flag.Bool("keep-context", false, "keep whisper text context between windows (may repeat the previous line on non-speech)")
+	force := flag.Bool("f", false, "replace the existing output in the output directory")
 	dedup := flag.Bool("dedup", false, "drop segments whose text is identical to the previous one")
 	trim := flag.Bool("trim", true, "trim silence from the head and tail of each segment")
 	noise := flag.Float64("noise", -40, "volume treated as silence (dB)")
@@ -66,7 +67,7 @@ func main() {
 		MinSilence:        *silence,
 		Log:               logWriter(*verbose),
 		Progress:          progressPrinter(*verbose),
-	}, *dryRun, *dedup)
+	}, *dryRun, *dedup, *force)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nerror: %+v\n", err)
 		os.Exit(1)
@@ -81,7 +82,7 @@ func logWriter(verbose bool) io.Writer {
 	return nil
 }
 
-func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup bool) error {
+func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup, force bool) error {
 
 	if _, err := os.Stat(src); err != nil {
 		return xerrors.Errorf("input file: %w", err)
@@ -101,6 +102,31 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup bool) er
 	} else {
 		fmt.Printf("output: %s\n", outDir)
 	}
+
+	//連番は動画ごとに1から振り直すため、既存の出力が残っていると
+	//同じ番号のファイルが並び、時系列も混ざってしまう。
+	//whisperに時間をかける前に確認する
+	if !dryRun {
+		olds, err := existingOutputs(outDir)
+		if err != nil {
+			return xerrors.Errorf("existingOutputs() error: %w", err)
+		}
+		if len(olds) > 0 && !force {
+			return xerrors.Errorf("output directory already has %d file(s) (%s ...). "+
+				"numbering restarts at 00001 for each video, so mixing runs breaks the order. "+
+				"use -o for another directory, or -f to replace them", len(olds), olds[0])
+		}
+		for _, name := range olds {
+			err := os.Remove(filepath.Join(outDir, name))
+			if err != nil {
+				return xerrors.Errorf("os.Remove() error: %w", err)
+			}
+		}
+		if len(olds) > 0 {
+			fmt.Printf("removed %d existing file(s) in the output directory\n", len(olds))
+		}
+	}
+
 	fmt.Printf("detecting segments ... (-v to show whisper output)\n")
 
 	segs, err := transcribe.DetectSegments(cfg, src)
@@ -227,4 +253,28 @@ func progressPrinter(verbose bool) func(string, int) {
 
 		fmt.Printf("\r%-40s", line)
 	}
+}
+
+// existingOutputs は出力先ディレクトリに残っている前回の出力（*.wav と list.tsv）を返す
+func existingOutputs(dir string) ([]string, error) {
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	rtn := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if strings.EqualFold(filepath.Ext(name), ".wav") || name == "list.tsv" {
+			rtn = append(rtn, name)
+		}
+	}
+	return rtn, nil
 }
