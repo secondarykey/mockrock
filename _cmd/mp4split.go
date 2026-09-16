@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,7 @@ func main() {
 	sns := flag.Bool("sns", false, "suppress non-speech tokens")
 	keepCtx := flag.Bool("keep-context", false, "keep whisper text context between windows (may repeat the previous line on non-speech)")
 	force := flag.Bool("f", false, "replace the existing output in the output directory")
+	seq := flag.Bool("seq", false, "use a sequential number as the filename prefix instead of the position in the video")
 	dedup := flag.Bool("dedup", false, "drop segments whose text is identical to the previous one")
 	trim := flag.Bool("trim", true, "trim silence from the head and tail of each segment")
 	noise := flag.Float64("noise", -40, "volume treated as silence (dB)")
@@ -67,7 +69,7 @@ func main() {
 		MinSilence:        *silence,
 		Log:               logWriter(*verbose),
 		Progress:          progressPrinter(*verbose),
-	}, *dryRun, *dedup, *force)
+	}, *dryRun, *dedup, *force, *seq)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nerror: %+v\n", err)
 		os.Exit(1)
@@ -82,7 +84,7 @@ func logWriter(verbose bool) io.Writer {
 	return nil
 }
 
-func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup, force bool) error {
+func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup, force, seq bool) error {
 
 	if _, err := os.Stat(src); err != nil {
 		return xerrors.Errorf("input file: %w", err)
@@ -167,14 +169,21 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup, force b
 	list := audio.NewListFile(filepath.Join(outDir, "list.tsv"))
 	list.Lines = make([]*audio.Transcription, 0, len(segs))
 
+	//Windowsのファイル名は大文字小文字を区別しないため小文字で重複を見る
+	used := make(map[string]struct{}, len(segs))
+
 	for i, seg := range segs {
 
-		//サニタイズ後のテキストが空になった場合のみ連番だけの名前にする
 		label := trimRunes(audio.SanitizeFileName(seg.Text), maxNameRunes)
-		name := fmt.Sprintf("%05d_%s.wav", i+1, label)
-		if label == "" {
-			name = fmt.Sprintf("%05d.wav", i+1)
+
+		//既定は動画内の位置（HHMMSSmmm）を接頭辞にする。
+		//辞書順と時系列が一致し、抜けにも気付きやすい
+		prefix := timePrefix(seg.Start)
+		if seq {
+			prefix = fmt.Sprintf("%05d", i+1)
 		}
+
+		name := uniqueName(used, prefix, label)
 		path := filepath.Join(outDir, name)
 
 		fmt.Printf("  [%d/%d] %s\n", i+1, len(segs), name)
@@ -278,4 +287,45 @@ func existingOutputs(dir string) ([]string, error) {
 		}
 	}
 	return rtn, nil
+}
+
+// timePrefix は動画内の位置（秒）を時分秒ミリ秒の9桁へ整形する。
+// 例: 620.2秒 -> "001020200"（00時10分20秒200）
+func timePrefix(sec float64) string {
+
+	if sec < 0 {
+		sec = 0
+	}
+
+	ms := int64(math.Round(sec * 1000))
+	h := ms / (60 * 60 * 1000)
+	ms -= h * 60 * 60 * 1000
+	m := ms / (60 * 1000)
+	ms -= m * 60 * 1000
+	s := ms / 1000
+	ms -= s * 1000
+
+	return fmt.Sprintf("%02d%02d%02d%03d", h, m, s, ms)
+}
+
+// uniqueName は接頭辞とテキストからファイル名を組み立てる。
+// 同名が既にある場合は末尾に連番を付けて重複を避ける。
+func uniqueName(used map[string]struct{}, prefix, label string) string {
+
+	//サニタイズ後のテキストが空の場合は接頭辞だけにする
+	base := prefix
+	if label != "" {
+		base = prefix + "_" + label
+	}
+
+	name := base + ".wav"
+	for i := 2; ; i++ {
+		if _, ok := used[strings.ToLower(name)]; !ok {
+			break
+		}
+		name = fmt.Sprintf("%s_%d.wav", base, i)
+	}
+
+	used[strings.ToLower(name)] = struct{}{}
+	return name
 }
