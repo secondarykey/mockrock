@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +39,7 @@ func main() {
 	noise := flag.Float64("noise", -40, "volume treated as silence (dB)")
 	silence := flag.Float64("silence", 0.3, "minimum length treated as silence (seconds)")
 	dryRun := flag.Bool("n", false, "detect segments only, do not write files")
+	verbose := flag.Bool("v", false, "show ffmpeg and whisper output")
 	flag.Parse()
 
 	if flag.NArg() != 1 || *model == "" {
@@ -59,12 +61,20 @@ func main() {
 		TrimSilence:       *trim,
 		NoiseDB:           *noise,
 		MinSilence:        *silence,
-		Log:               os.Stderr,
+		Log:               logWriter(*verbose),
 	}, *dryRun)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nerror: %+v\n", err)
 		os.Exit(1)
 	}
+}
+
+// logWriter は -v 指定時のみ ffmpeg/whisper の出力を流す
+func logWriter(verbose bool) io.Writer {
+	if verbose {
+		return os.Stderr
+	}
+	return nil
 }
 
 func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
@@ -74,11 +84,20 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
 	}
 
 	if outDir == "" {
-		base := strings.TrimSuffix(src, filepath.Ext(src))
-		outDir = base + "_wav"
+		//出力先未指定の場合は入力ファイルの隣に「<動画名>_wav」を作る
+		outDir = strings.TrimSuffix(src, filepath.Ext(src)) + "_wav"
+	}
+	if abs, err := filepath.Abs(outDir); err == nil {
+		outDir = abs
 	}
 
-	fmt.Printf("detecting segments: %s\n", src)
+	fmt.Printf("input : %s\n", src)
+	if dryRun {
+		fmt.Printf("output: (dry run: nothing is written)\n")
+	} else {
+		fmt.Printf("output: %s\n", outDir)
+	}
+	fmt.Printf("detecting segments ... (-v to show whisper output)\n")
 
 	segs, err := transcribe.DetectSegments(cfg, src)
 	if err != nil {
@@ -88,12 +107,13 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
 		return xerrors.Errorf("no dialogue segments found")
 	}
 
-	fmt.Printf("found %d segments\n", len(segs))
+	fmt.Printf("found %d segments\n\n", len(segs))
 
 	if dryRun {
 		for i, s := range segs {
-			fmt.Printf("[%05d] %7.2f - %7.2f (%5.2fs) %s\n", i+1, s.Start, s.End, s.Duration(), s.Text)
+			fmt.Printf("  [%05d] %7.2f - %7.2f (%5.2fs) %s\n", i+1, s.Start, s.End, s.Duration(), s.Text)
 		}
+		fmt.Printf("\ndry run: no files written. remove -n to write them to:\n  %s\n", outDir)
 		return nil
 	}
 
@@ -114,7 +134,7 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
 		}
 		path := filepath.Join(outDir, name)
 
-		fmt.Printf("\r[%d/%d] %s", i+1, len(segs), name)
+		fmt.Printf("  [%d/%d] %s\n", i+1, len(segs), name)
 
 		wrote, err := transcribe.CutSegment(cfg, src, path, seg)
 		if err != nil {
@@ -133,14 +153,13 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
 		}
 		list.Lines = append(list.Lines, tran)
 	}
-	fmt.Println()
 
 	err = list.Save()
 	if err != nil {
 		return xerrors.Errorf("ListFile.Save() error: %w", err)
 	}
 
-	fmt.Printf("saved: %s\n", list.Path)
+	fmt.Printf("\nwrote %d wav files and list.tsv to:\n  %s\n", len(list.Lines), outDir)
 	return nil
 }
 
