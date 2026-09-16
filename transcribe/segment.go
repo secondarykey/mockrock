@@ -50,6 +50,9 @@ type SplitConfig struct {
 	VADModel string
 	//SuppressNonSpeech は非発話トークンを抑制する(-sns)
 	SuppressNonSpeech bool
+	//KeepContext を有効にすると直前の認識結果を次の窓へ引き継ぐ（whisperの既定動作）。
+	//無効時は -mc 0 を渡し、無音・BGM部分で直前の台詞が繰り返されるのを抑える
+	KeepContext bool
 
 	MinDuration float64 //これより短い区間は捨てる（秒、0なら捨てない）
 	MaxGap      float64 //間隔がこれ以下の隣接区間を結合する（秒、0以下なら結合しない）
@@ -274,6 +277,10 @@ func whisperSegments(cfg *SplitConfig, wavPath, outBase string) ([]Segment, erro
 		"-np",
 		"-pp", //進捗を標準エラーへ出力させる
 	}
+	if !cfg.KeepContext {
+		//直前の認識結果を引き継がせない（繰り返しの hallucination 抑制）
+		args = append(args, "-mc", "0")
+	}
 	if cfg.SuppressNonSpeech {
 		args = append(args, "-sns")
 	}
@@ -440,6 +447,30 @@ func TrimToSpeech(segs []Segment, silences []Range) []Segment {
 			}
 		}
 		if s.End <= s.Start {
+			continue
+		}
+		rtn = append(rtn, s)
+	}
+	return rtn
+}
+
+// CountRepeatedText は直前の区間とテキストが完全に一致する区間の数を返す
+func CountRepeatedText(segs []Segment) int {
+	n := 0
+	for i := 1; i < len(segs); i++ {
+		if segs[i].Text == segs[i-1].Text {
+			n++
+		}
+	}
+	return n
+}
+
+// DropRepeatedText は直前の区間とテキストが完全に一致する区間を取り除く。
+// 無音やBGMだけの区間に対して直前の台詞が繰り返されるhallucinationの後始末に使う。
+func DropRepeatedText(segs []Segment) []Segment {
+	rtn := make([]Segment, 0, len(segs))
+	for _, s := range segs {
+		if len(rtn) > 0 && rtn[len(rtn)-1].Text == s.Text {
 			continue
 		}
 		rtn = append(rtn, s)

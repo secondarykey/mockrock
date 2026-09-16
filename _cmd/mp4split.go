@@ -35,6 +35,8 @@ func main() {
 	pad := flag.Float64("pad", 0.1, "padding added before and after each segment (seconds)")
 	vadModel := flag.String("vad", "", "path to a VAD model (enables whisper VAD)")
 	sns := flag.Bool("sns", false, "suppress non-speech tokens")
+	keepCtx := flag.Bool("keep-context", false, "keep whisper text context between windows (may repeat the previous line on non-speech)")
+	dedup := flag.Bool("dedup", false, "drop segments whose text is identical to the previous one")
 	trim := flag.Bool("trim", true, "trim silence from the head and tail of each segment")
 	noise := flag.Float64("noise", -40, "volume treated as silence (dB)")
 	silence := flag.Float64("silence", 0.3, "minimum length treated as silence (seconds)")
@@ -55,6 +57,7 @@ func main() {
 		Lang:              *lang,
 		VADModel:          *vadModel,
 		SuppressNonSpeech: *sns,
+		KeepContext:       *keepCtx,
 		MinDuration:       *minDur,
 		MaxGap:            *maxGap,
 		Pad:               *pad,
@@ -63,7 +66,7 @@ func main() {
 		MinSilence:        *silence,
 		Log:               logWriter(*verbose),
 		Progress:          progressPrinter(*verbose),
-	}, *dryRun)
+	}, *dryRun, *dedup)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nerror: %+v\n", err)
 		os.Exit(1)
@@ -78,7 +81,7 @@ func logWriter(verbose bool) io.Writer {
 	return nil
 }
 
-func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
+func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun, dedup bool) error {
 
 	if _, err := os.Stat(src); err != nil {
 		return xerrors.Errorf("input file: %w", err)
@@ -108,6 +111,16 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
 
 	if len(segs) == 0 {
 		return xerrors.Errorf("no dialogue segments found")
+	}
+
+	//無音・BGM部分では直前の台詞がそのまま繰り返されることがある
+	if dup := transcribe.CountRepeatedText(segs); dup > 0 {
+		if dedup {
+			segs = transcribe.DropRepeatedText(segs)
+			fmt.Printf("dropped %d segments repeating the previous text\n", dup)
+		} else {
+			fmt.Printf("warning: %d segments repeat the previous text (-dedup to drop them)\n", dup)
+		}
 	}
 
 	fmt.Printf("found %d segments\n\n", len(segs))
