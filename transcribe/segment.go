@@ -1,6 +1,7 @@
 package transcribe
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -59,8 +60,26 @@ type SplitConfig struct {
 	NoiseDB     float64 //無音とみなす音量（dB、0なら-40）
 	MinSilence  float64 //無音として扱う最短の長さ（秒、0なら0.3）
 
-	//Log が非nilならffmpeg/whisperの標準エラー出力をそのまま流す（進捗表示用）
+	//Log が非nilならffmpeg/whisperの標準エラー出力をそのまま流す（デバッグ用）
 	Log io.Writer
+
+	//Progress が非nilなら処理段階と進捗率を通知する。
+	//percentは0-100で、進捗が取れない段階では-1を渡す
+	Progress func(stage string, percent int)
+}
+
+// 処理段階
+const (
+	StageExtract    = "extract"    //音声の取り出し
+	StageTranscribe = "transcribe" //whisperによる文字起こし
+	StageSilence    = "silence"    //無音検出
+)
+
+func (c *SplitConfig) progress(stage string, percent int) {
+	if c.Progress == nil {
+		return
+	}
+	c.Progress(stage, percent)
 }
 
 func (c *SplitConfig) ffmpeg() string {
@@ -113,17 +132,20 @@ func DetectSegments(cfg *SplitConfig, mediaPath string) ([]Segment, error) {
 	defer os.RemoveAll(tmpDir)
 
 	wavPath := filepath.Join(tmpDir, "source.wav")
+	cfg.progress(StageExtract, -1)
 	err = ExtractAudio(cfg, mediaPath, wavPath)
 	if err != nil {
 		return nil, fmt.Errorf("extract: %w", err)
 	}
 
+	cfg.progress(StageTranscribe, 0)
 	segs, err := whisperSegments(cfg, wavPath, filepath.Join(tmpDir, "result"))
 	if err != nil {
 		return nil, fmt.Errorf("whisper: %w", err)
 	}
 
 	if cfg.TrimSilence {
+		cfg.progress(StageSilence, -1)
 		silences, err := DetectSilence(cfg, wavPath, cfg.noiseDB(), cfg.minSilence())
 		if err != nil {
 			return nil, fmt.Errorf("silencedetect: %w", err)
@@ -250,6 +272,7 @@ func whisperSegments(cfg *SplitConfig, wavPath, outBase string) ([]Segment, erro
 		"-oj",
 		"-of", outBase,
 		"-np",
+		"-pp", //進捗を標準エラーへ出力させる
 	}
 	if cfg.SuppressNonSpeech {
 		args = append(args, "-sns")
@@ -259,15 +282,40 @@ func whisperSegments(cfg *SplitConfig, wavPath, outBase string) ([]Segment, erro
 	}
 
 	cmd := exec.Command(cfg.whisper(), args...)
-	var stderr bytes.Buffer
-	if cfg.Log != nil {
-		cmd.Stderr = cfg.Log
-	} else {
-		cmd.Stderr = &stderr
-	}
-	err := cmd.Run()
+	pipe, err := cmd.StderrPipe()
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("stderr pipe: %w", err)
+	}
+
+	err = cmd.Start()
+	if err != nil {
+		return nil, fmt.Errorf("start: %w", err)
+	}
+
+	//進捗行を拾いつつ、エラー時の内容表示用に出力を保持する
+	var out bytes.Buffer
+	sc := bufio.NewScanner(pipe)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for sc.Scan() {
+		line := sc.Text()
+		if cfg.Log != nil {
+			fmt.Fprintln(cfg.Log, line)
+		}
+		out.WriteString(line)
+		out.WriteByte('\n')
+
+		m := progressLine.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		if v, err := strconv.Atoi(m[1]); err == nil {
+			cfg.progress(StageTranscribe, v)
+		}
+	}
+
+	err = cmd.Wait()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", err, tailLines(out.String(), 10))
 	}
 
 	buf, err := os.ReadFile(outBase + ".json")
@@ -290,6 +338,15 @@ func whisperSegments(cfg *SplitConfig, wavPath, outBase string) ([]Segment, erro
 		})
 	}
 	return segs, nil
+}
+
+// tailLines は文字列の末尾n行を返す（エラー表示用）
+func tailLines(v string, n int) string {
+	lines := strings.Split(strings.TrimSpace(v), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 func runFFmpeg(cfg *SplitConfig, args []string) error {
@@ -319,6 +376,9 @@ type Range struct {
 	Start float64
 	End   float64
 }
+
+// progressLine は whisper-cli が -pp で出力する進捗行から値を取り出す
+var progressLine = regexp.MustCompile(`progress *= *([0-9]+)%`)
 
 // silenceLine はffmpegのsilencedetectが出力する行から値を取り出す
 var silenceLine = regexp.MustCompile(`silence_(start|end):\s*(-?[0-9.]+)`)

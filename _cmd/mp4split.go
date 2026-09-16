@@ -62,6 +62,7 @@ func main() {
 		NoiseDB:           *noise,
 		MinSilence:        *silence,
 		Log:               logWriter(*verbose),
+		Progress:          progressPrinter(*verbose),
 	}, *dryRun)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nerror: %+v\n", err)
@@ -103,6 +104,8 @@ func run(src, outDir string, cfg *transcribe.SplitConfig, dryRun bool) error {
 	if err != nil {
 		return xerrors.Errorf("transcribe.DetectSegments() error: %w", err)
 	}
+	fmt.Println()
+
 	if len(segs) == 0 {
 		return xerrors.Errorf("no dialogue segments found")
 	}
@@ -170,4 +173,45 @@ func trimRunes(v string, max int) string {
 		return v
 	}
 	return string(r[:max])
+}
+
+// stageLabels は処理段階の表示名
+var stageLabels = map[string]string{
+	transcribe.StageExtract:    "extracting audio",
+	transcribe.StageTranscribe: "transcribing",
+	transcribe.StageSilence:    "detecting silence",
+}
+
+// progressPrinter は処理段階と進捗率を表示する関数を返す。
+// 通常は同じ行を上書きし、段階が変わったところで改行して履歴を残す。
+func progressPrinter(verbose bool) func(string, int) {
+
+	last := ""
+
+	return func(stage string, percent int) {
+
+		label, ok := stageLabels[stage]
+		if !ok {
+			label = stage
+		}
+
+		line := "  " + label + " ..."
+		if percent >= 0 {
+			line = fmt.Sprintf("  %s ... %3d%%", label, percent)
+		}
+
+		//-v 指定時はwhisperのログと混ざるため上書きせず1行ずつ出す
+		if verbose {
+			fmt.Println(line)
+			last = stage
+			return
+		}
+
+		if last != "" && stage != last {
+			fmt.Println()
+		}
+		last = stage
+
+		fmt.Printf("\r%-40s", line)
+	}
 }
