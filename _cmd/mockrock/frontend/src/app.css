@@ -548,3 +548,32 @@ audio {
   font-size: 10px;
   color: #555;
 }
+
+/* Movie Split */
+.split-panel {
+  border-top: 1px solid #333;
+}
+
+.split-numbers {
+  display: flex;
+  gap: 8px;
+}
+
+.split-numbers > div {
+  flex: 1;
+}
+
+.split-options {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #888;
+}
+
+.split-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}

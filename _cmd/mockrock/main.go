@@ -62,6 +62,7 @@ func main() {
 
 	fileSvc := NewFileService(port, secret, &mu, allowed)
 	transcribeSvc := NewTranscribeService(fileSvc)
+	splitSvc := NewSplitService(transcribeSvc)
 
 	sub, _ := fs.Sub(assets, "frontend/dist")
 
@@ -71,6 +72,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(fileSvc),
 			application.NewService(transcribeSvc),
+			application.NewService(splitSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(sub),

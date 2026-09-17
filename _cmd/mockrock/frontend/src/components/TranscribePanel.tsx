@@ -20,11 +20,14 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
   const [currentFile, setCurrentFile] = useState('')
   const [status, setStatus] = useState('')
 
+  const [loaded, setLoaded] = useState(false)
+
   useEffect(() => {
     TranscribeService.GetConfig().then((cfg: any) => {
       setWhisper(cfg.whisper)
       setModel(cfg.model)
       setLang(cfg.lang)
+      setLoaded(true)
     })
 
     Events.On('transcribe-progress', (event: any) => {
@@ -51,6 +54,12 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
       onTranscribeComplete()
     })
   }, [])
+
+  // Movie Split も同じ whisper 設定を使うため、変更のたびにGo側へ反映する
+  useEffect(() => {
+    if (!loaded) return
+    TranscribeService.SetConfig({ whisper, model, lang })
+  }, [loaded, whisper, model, lang])
 
   const handleSelectModel = async () => {
     try {

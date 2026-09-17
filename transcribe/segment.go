@@ -3,6 +3,7 @@ package transcribe
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -66,6 +67,9 @@ type SplitConfig struct {
 	//Log が非nilならffmpeg/whisperの標準エラー出力をそのまま流す（デバッグ用）
 	Log io.Writer
 
+	//Ctx が非nilなら ffmpeg / whisper の実行をこのコンテキストで打ち切れる
+	Ctx context.Context
+
 	//Progress が非nilなら処理段階と進捗率を通知する。
 	//percentは0-100で、進捗が取れない段階では-1を渡す
 	Progress func(stage string, percent int)
@@ -77,6 +81,13 @@ const (
 	StageTranscribe = "transcribe" //whisperによる文字起こし
 	StageSilence    = "silence"    //無音検出
 )
+
+func (c *SplitConfig) ctx() context.Context {
+	if c.Ctx == nil {
+		return context.Background()
+	}
+	return c.Ctx
+}
 
 func (c *SplitConfig) progress(stage string, percent int) {
 	if c.Progress == nil {
@@ -288,7 +299,7 @@ func whisperSegments(cfg *SplitConfig, wavPath, outBase string) ([]Segment, erro
 		args = append(args, "--vad", "-vm", cfg.VADModel)
 	}
 
-	cmd := exec.Command(cfg.whisper(), args...)
+	cmd := exec.CommandContext(cfg.ctx(), cfg.whisper(), args...)
 	pipe, err := cmd.StderrPipe()
 	if err != nil {
 		return nil, fmt.Errorf("stderr pipe: %w", err)
@@ -360,7 +371,7 @@ func runFFmpeg(cfg *SplitConfig, args []string) error {
 
 	args = append(args, "-loglevel", "error")
 
-	cmd := exec.Command(cfg.ffmpeg(), args...)
+	cmd := exec.CommandContext(cfg.ctx(), cfg.ffmpeg(), args...)
 	var stderr bytes.Buffer
 	if cfg.Log != nil {
 		cmd.Stderr = io.MultiWriter(cfg.Log, &stderr)
@@ -398,7 +409,7 @@ func DetectSilence(cfg *SplitConfig, wavPath string, noiseDB, minDuration float6
 		strconv.FormatFloat(noiseDB, 'f', -1, 64), formatSec(minDuration))
 
 	//silencedetectの結果はinfoレベルで標準エラーへ出るためrunFFmpeg()は使わない
-	cmd := exec.Command(cfg.ffmpeg(), "-i", wavPath, "-af", filter, "-f", "null", "-")
+	cmd := exec.CommandContext(cfg.ctx(), cfg.ffmpeg(), "-i", wavPath, "-af", filter, "-f", "null", "-")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	err := cmd.Run()

@@ -4,6 +4,7 @@ import * as FileService from '@bindings/fileservice.js'
 import FileList, { SortKey, SortDir } from './components/FileList'
 import Player, { PlayerHandle } from './components/Player'
 import TranscribePanel from './components/TranscribePanel'
+import SplitPanel from './components/SplitPanel'
 import ContinuousInput from './components/ContinuousInput'
 import './app.css'
 
@@ -85,13 +86,11 @@ function App() {
     setAudioURL('')
   }
 
-  const handleSelectDir = async () => {
+  const openDirectory = useCallback(async (path: string) => {
     try {
-      const selected = await FileService.SelectDirectory()
-      if (!selected) return
-      const result = await FileService.OpenDirectory(selected)
+      const result = await FileService.OpenDirectory(path)
       applyRefreshResult(result)
-      setDir(selected)
+      setDir(path)
       resetSelection()
       FileService.FillDurations().then((updated: any) => {
         if (updated) setFiles(updated)
@@ -99,6 +98,12 @@ function App() {
     } catch (e) {
       console.error(e)
     }
+  }, [])
+
+  const handleSelectDir = async () => {
+    const selected = await FileService.SelectDirectory()
+    if (!selected) return
+    await openDirectory(selected as string)
   }
 
   const handleRefresh = async () => {
@@ -360,16 +365,19 @@ function App() {
               onExit={exitContinuousMode}
             />
           ) : (
-            <TranscribePanel
-              fileCount={files.length}
-              selectedIndex={selectedIndex}
-              onSelectIndex={handleTranscribeSelectIndex}
-              onTranscribeComplete={() => {
-                FileService.GetFiles().then((result: any) => {
-                  if (result) setFiles(result)
-                })
-              }}
-            />
+            <>
+              <TranscribePanel
+                fileCount={files.length}
+                selectedIndex={selectedIndex}
+                onSelectIndex={handleTranscribeSelectIndex}
+                onTranscribeComplete={() => {
+                  FileService.GetFiles().then((result: any) => {
+                    if (result) setFiles(result)
+                  })
+                }}
+              />
+              <SplitPanel onComplete={openDirectory} />
+            </>
           )}
         </div>
       </div>

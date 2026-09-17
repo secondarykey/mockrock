@@ -32,6 +32,7 @@ No test files exist in this project. No linter configuration.
 - `_cmd/mockrock/` — Wails v3 app, **separate Go module** (`replace`d to the repo root). Go services:
   - `FileService` — directory open/refresh, TSV persistence (autosaves on every mutation), favorite/text updates, bulk rename, and a local media HTTP server whitelist (`127.0.0.1` + random port + token + path allowlist; audio is streamed to the frontend `<audio>` tag).
   - `TranscribeService` — single/batch whisper transcription in a background goroutine, progress via Wails events (`transcribe-progress`, `transcribe-complete`). All list mutations go through `FileService` lock-guarded helpers (`fileNames`/`setText`) — do not touch `listFile.Lines` directly from goroutines.
+  - `SplitService` — splits a movie into dialogue WAVs via the `split` package, in a background goroutine, progress via Wails events (`split-progress`, `split-complete`). Cancellable: the context kills the running ffmpeg/whisper process. It reads the whisper binary/model/language from `TranscribeService`, so `TranscribePanel` pushes its settings to Go on every change.
 - `_cmd/mockrock/frontend/` — React + Vite. Generated bindings live in `frontend/bindings/` (gitignored; regenerate with `wails3 generate bindings -ts`); import via the `@bindings` alias.
 
 ### Key data flow
