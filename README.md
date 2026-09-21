@@ -34,7 +34,9 @@ tasks:
   deploy:
     desc: Deploy built files locally.
     cmds:
-      - powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
+      # 未起動時は powershell.exe が exit 1 を返すので ignore_error で無視する
+      - cmd: powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
+        ignore_error: true
       - wails3 build
       - powershell -Command "New-Item -ItemType Directory -Force -Path '{{.DEPLOY_DEST}}' | Out-Null"
       - powershell -Command "Copy-Item -Path bin/* -Destination '{{.DEPLOY_DEST}}' -Recurse -Force"
