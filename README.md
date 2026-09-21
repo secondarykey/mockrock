@@ -20,6 +20,33 @@ wails3 build                   # ビルド
 
 `frontend/bindings/` は自動生成コードのため Git 管理外です。
 
+### ローカルデプロイ
+
+ビルド成果物（`bin/`）を普段使うディレクトリへコピーする `local:deploy` タスクを用意できます。コピー先は環境ごとに異なるため、`_cmd/mockrock/Taskfile.local.yml` は Git 管理外です。各自で次の内容で作成してください。
+
+```yaml
+version: '3'
+
+vars:
+  DEPLOY_DEST: '{{.DEPLOY_DEST | default "D:/Program Files/mockrock"}}'
+
+tasks:
+  deploy:
+    desc: Deploy built files locally.
+    cmds:
+      - powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
+      - wails3 build
+      - powershell -Command "New-Item -ItemType Directory -Force -Path '{{.DEPLOY_DEST}}' | Out-Null"
+      - powershell -Command "Copy-Item -Path bin/* -Destination '{{.DEPLOY_DEST}}' -Recurse -Force"
+```
+
+```
+wails3 task local:deploy                          # 既定のコピー先へ
+wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
+```
+
+ファイルが無い環境では `local:deploy` が現れないだけで、他のタスクには影響しません（`optional: true` な include）。
+
 ### 機能
 
 - **Open Directory** — `list.tsv` を読み込み、ファイルシステムと自動照合（リネームはハッシュで追跡し、文字起こし済みの値を引き継ぐ）
