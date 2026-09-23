@@ -305,7 +305,7 @@ function App() {
       <header className="toolbar">
         <button onClick={() => setVoiceMode(v => !v)} disabled={continuousMode}
           className={voiceMode ? 'active-mode-btn' : ''}>
-          Voice
+          TTS
         </button>
         {voiceMode ? <div id="voice-toolbar" className="voice-toolbar" /> : (<>
         <button onClick={handleSelectDir}>Open Directory</button>
