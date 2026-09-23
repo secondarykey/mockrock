@@ -1,0 +1,113 @@
+---
+name: mockrock-tts
+description: >
+  mockrock の音声作成（TTS）機能の概要と実装地図。Irodori-TTS（Gradio）サーバとの通信、
+  uv 経由のサーバ起動・停止とログ収集、人物（Person）と参照音声の管理（UUID v7・ハッシュによる
+  リネーム追跡）、生成結果の一覧（list.tsv）への追加・ごみ箱への削除、TTS 画面（ツールバーの TTS）の
+  React 構成を扱う。mockrock の TTS / 音声作成 / Irodori / 人物 / 参照音声 / VoiceService /
+  VoiceView / tts パッケージに触れる作業、生成速度の調査、Gradio の引数変更への追従を行うときは
+  必ずこの Skill を参照すること。
+---
+
+# mockrock TTS（音声作成）
+
+mockrock に後付けした音声合成機能。ツールバーの **TTS** で切り替える画面から、
+mockrock 側で管理する「人物」を選び、テキストとキャプションを指定して
+[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバに音声を作らせる。
+作った音声は試聴し、必要なものを開いている一覧（`list.tsv`）へ追加する。
+
+コード上の名前は `voice`（`VoiceService` / `VoiceView` / `voice-*` イベント）、画面表示は `TTS`。
+
+## 前提
+
+- Irodori-TTS の **VoiceDesign 版 Gradio アプリ** `gradio_app_voicedesign.py`（既定 `127.0.0.1:7861`）
+- モデル `Aratako/Irodori-TTS-v4.1-Small`、`cuda` / `fp32` 固定で呼んでいる
+- サーバは mockrock から起動してもよいし、別途起動済みのものに接続してもよい（Running (external)）
+- ユーザ環境の Irodori-TTS は `%USERPROFILE%\Documents\Irodori-TTS`、uv は winget 版
+  （`%LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe`、PATH には無いことがある）
+
+## 全体像
+
+```
+[VoiceView (React)] ──bindings──> [VoiceService (Go)] ──> tts.Client ──HTTP──> Irodori-TTS (Gradio)
+      │  ツールバーへ portal                │                                  ▲
+      │  PersonDialog / ServerDialog        ├─> tts.PersonStore (persons.json)  │
+      │  RefPicker（一覧から参照音声）      ├─> tts.Server ──uv run──────────────┘
+      │                                     │     （Job Object で子孫ごと管理）
+      └─ FileService.AddFile ────────────── └─> FileService（一覧・配信許可・Rename 通知）
+```
+
+## ファイル地図
+
+| 場所 | 役割 |
+|------|------|
+| `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
+| `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
+| `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
+| `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
+| `_cmd/mockrock/voice_service.go` | Wails サービス。設定（voice.json）、人物 CRUD、生成、削除、サーバ操作 |
+| `_cmd/mockrock/refwav.go` | 参照音声のハッシュ補完・引き当て直し・Rename Files の反映 |
+| `_cmd/mockrock/trash_*.go` | ごみ箱へ移す（Windows は `SHFileOperationW`） |
+| `_cmd/mockrock/file_service.go` | `AddFile`（一覧へ追加）、`mediaURL`（配信許可）、`pathByHash`、`onRenamed` |
+| `audio/file.go` | `ListFile.Add`（コピー・重複拒否・連番） |
+| `frontend/src/components/VoiceView.tsx` | TTS 画面本体（入力・生成結果・ツールバー） |
+| `frontend/src/components/{PersonDialog,ServerDialog,RefPicker,Modal}.tsx` | ダイアログ群 |
+| `frontend/src/components/{useServer.ts,voice.ts}` | サーバ状態の購読、共有型 |
+| `frontend/src/volume.tsx` | アプリ全体のマスタ音量（TTS の再生も従う） |
+
+## 保存データ（`%APPDATA%\mockrock\`）
+
+| ファイル | 内容 |
+|----------|------|
+| `persons.json` | 人物の配列。`refWavs` は `{path, hash, size}`（旧形式はパス文字列で、読み込み時に変換・起動時にハッシュ補完） |
+| `voice.json` | `host` / `port` / `outDir` / `serverDir` / `uv` / `syncExtra`。変更時のみ書き込む（初回は存在しない） |
+| `voices\` | 生成した WAV の既定の出力先。`YYYYMMDD_HHMMSSmmm_人物_台詞.wav` |
+
+ブラウザ側 `localStorage`: `mockrock.volume`（マスタ音量）、`mockrock.voice.person`（選択中の人物）。
+
+## Go ↔ フロントの契約
+
+- `VoiceService` の公開メソッド: `GetConfig` `SetConfig` `CheckServer` `ListPersons` `SavePerson`
+  `DeletePerson` `Generate` `StopGenerate` `IsRunning` `DeleteVoice` `StartServer` `StopServer`
+  `SyncServer` `GetServerStatus` `GetServerLog` `Select*`（ダイアログ）
+- イベント
+
+| イベント | 発生元 | 内容 |
+|----------|--------|------|
+| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption}}` または `{error}` |
+| `voice-server-log` | サーバ出力1行 | 文字列 |
+| `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |
+| `persons-changed` | 参照音声のパス更新 | なし（フロントは `ListPersons` し直す） |
+| `list-changed` | 一覧へ追加 | なし（App が `GetFiles` し直す） |
+
+Go 側の公開メソッドはすべて bindings になる。内部用は小文字にすること（`applyRenames` など）。
+
+## 守っていること
+
+- **一覧のデータを壊さない**: `AddFile` は `LostFiles` がある間は保存しない（`Refresh` と同じ規則）。
+  削除（`DeleteVoice`）は **このセッションで生成したファイルだけ**、しかもごみ箱へ移すだけ。一覧へはコピーで追加するので、カード削除で一覧側は消えない
+- **サーバを孤児にしない**: uv → python → python と子孫ができる。uv の PID だけ殺すと残るので Job Object（`KILL_ON_JOB_CLOSE`）でまとめて扱い、mockrock 終了時（`ServiceShutdown`）・異常終了時も消える
+- **ポート衝突を避ける**: 既に応答するサーバがあれば Start しない（external として使う）
+- **人物のパスが古くならない**: Rename Files の対応表で置換し、外部でのリネーム・移動は生成時にハッシュで探し直す
+- UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
+
+## 詳細
+
+- [references/irodori-api.md](references/irodori-api.md) — Gradio API の呼び方、引数順、ログの読み方、速度の計測結果（bf16・ステップ数）
+- [references/server-process.md](references/server-process.md) — サーバの起動・停止・状態遷移・ログ収集、Windows の注意点
+- [references/persons-and-refs.md](references/persons-and-refs.md) — 人物・参照音声のデータとリネーム追跡、一覧への追加・削除
+- [references/ui.md](references/ui.md) — TTS 画面の構成、ダイアログ、マスタ音量
+
+## 動作確認のしかた
+
+- ライブラリ: `go vet ./tts ./audio`、アプリ: `cd _cmd/mockrock && go vet . && wails3 generate bindings -ts && (cd frontend && npx tsc --noEmit -p .)`
+- 実機: `wails3 build` → `bin/mockrock.exe`。**再ビルドで mockrock を落とすと起動中のサーバも止まる**ので、TTS 画面のツールバー Start で起動し直す
+- サーバだけ試すなら別ポート（例 7862）で `tts.Server` を起動するスクラッチプログラムを作ると、ユーザのサーバと衝突しない
+- テストファイルはリポジトリに置かない方針。必要なら一時的な `_test.go` を作って実行後に消す
+
+## 未対応・次の候補
+
+- 精度（fp32 / bf16）の選択。bf16 で `sample_rf` が約 4 割短くなった（音質は未確認）
+- Num Steps の指定（既定 40。20 で約半分の時間）
+- 起動後のモデル先読み（`/_describe_runtime` を呼ぶ）。初回だけ約 8 秒かかる
+- 生成履歴は画面を離れると消える（永続化していない）

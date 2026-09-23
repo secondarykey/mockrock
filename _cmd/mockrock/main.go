@@ -75,7 +75,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fileSvc.onRenamed = voiceSvc.ApplyRenames
+	fileSvc.onRenamed = voiceSvc.applyRenames
 
 	sub, _ := fs.Sub(assets, "frontend/dist")
 

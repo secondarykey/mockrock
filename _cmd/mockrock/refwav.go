@@ -10,7 +10,7 @@ import (
 )
 
 // 参照音声はパス・ハッシュ・サイズで持つ。
-// 一覧の Rename Files はパスの対応を直接受け取って置き換え（ApplyRenames）、
+// 一覧の Rename Files はパスの対応を直接受け取って置き換え（applyRenames）、
 // それ以外（エクスプローラでのリネーム・移動）は生成時にハッシュで引き当て直す（resolveRefWavs）。
 
 // fillRefWav は実在するファイルのハッシュとサイズを補う。変わったら true
@@ -96,8 +96,8 @@ func (s *VoiceService) findByHash(hash string, size int64, oldDir string) string
 	return ""
 }
 
-// ApplyRenames は一覧の Rename Files の結果（旧パス → 新パス）を人物の参照音声へ反映する
-func (s *VoiceService) ApplyRenames(renames map[string]string) {
+// applyRenames は一覧の Rename Files の結果（旧パス → 新パス）を人物の参照音声へ反映する
+func (s *VoiceService) applyRenames(renames map[string]string) {
 	n, err := s.store.ReplaceRefPaths(renames)
 	if err != nil {
 		fmt.Println("update reference audio paths:", err)

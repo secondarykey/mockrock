@@ -1,0 +1,48 @@
+# TTS 画面（フロントエンド）
+
+画面の方針: メイン領域は **入力（左）と生成結果（右）だけ**。人物の管理とサーバ設定は
+ツールバーから開くダイアログに逃がす（以前は設定類が画面の大半を占めて不評だった）。
+操作説明は画面に書かない（ユーザ規約）。補足は `title` のツールチップのみ。
+
+## 構成
+
+```
+App.tsx
+ ├─ ツールバー: [TTS] トグル ─ voiceMode のときは <div id="voice-toolbar"> だけ置く ─ <MasterVolume/>
+ └─ voiceMode ? <VoiceView/> : 一覧画面
+
+VoiceView.tsx
+ ├─ createPortal → #voice-toolbar: 人物 <select>、Persons...、サーバ状態（押すと ServerDialog）、Start/Stop
+ ├─ 左 .voice-compose: 選択中の人物、Text（大）、Caption、Seconds、Generate（Ctrl+Enter）
+ ├─ 右 .voice-history: 生成結果カード（再生・Keep seed・Add to list・×）
+ ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
+ │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）
+ └─ ServerDialog: Host / Port / Irodori-TTS / uv / Extra、Start/Stop/Sync、Output、ログ
+```
+
+- `useServer(host, port, ready)`: `voice-server-*` を購読し、状態・ログ・到達確認をまとめる。
+  ツールバーと ServerDialog で共有するため VoiceView で 1 回だけ使う
+- `Modal`: 開いた順にスタックを持ち、Esc は最前面だけが受け取る（RefPicker を PersonDialog の上に重ねるため）
+- `voice.ts`: `Person` / `RefWav` / `VoiceConfig` の型、`toPayload`（created/updated を除く）
+- 設定（`VoiceConfig`）は丸ごと state に持ち、変わるたびに `SetConfig` で保存する。
+  一部のフィールドだけ送ると他が空で上書きされるので注意
+
+## 状態の持ち方
+
+- 生成結果の履歴は VoiceView の state のみ（一覧画面へ切り替えると消える）
+- 選択中の人物は `localStorage` の `mockrock.voice.person`
+- 人物ダイアログの未保存の変更は、閉じる・別の人物へ移るときに確認する
+- 新しく作った人物はメイン画面で自動的に選択する
+
+## マスタ音量（`volume.tsx`）
+
+アプリ全体で 1 つの音量。`VolumeProvider`（main.tsx）→ `useVolume` / `useAudioVolume`。
+`<audio>` に `ref` と `onVolumeChange` を渡すと、マスタに従い、ネイティブの音量操作もマスタへ反映される。
+ツールバー右端の `MasterVolume` がスライダー。保存は `localStorage` の `mockrock.volume`。
+TTS の履歴・RefPicker の試聴・一覧の Player すべてがこれに従う。
+
+## 画面操作での確認の注意
+
+- `open_application` でアプリを前面に出そうとすると **別インスタンスが起動する** ことがある。
+  起動は Bash から `bin/mockrock.exe` で行い、前面化は既存ウィンドウのクリックで行う
+- 他のアプリ（ゲーム等）がフォーカスを奪うとクリックが届かない。スクリーンショットで状態を確かめてから操作する
