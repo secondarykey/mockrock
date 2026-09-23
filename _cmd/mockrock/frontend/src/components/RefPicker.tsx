@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import * as FileService from '@bindings/fileservice.js'
 import { useAudioVolume } from '../volume'
+import Modal from './Modal'
 
 interface FileInfo {
   index: number
@@ -32,12 +33,6 @@ export default function RefPicker({ onSelect, onClose }: Props) {
     FileService.GetDir().then(d => setDir(d as string))
     FileService.GetFiles().then((r: any) => setFiles(r ?? []))
   }, [])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const shown = useMemo(() => {
     const q = filter.toLowerCase()
@@ -85,12 +80,16 @@ export default function RefPicker({ onSelect, onClose }: Props) {
   }
 
   return (
-    <div className="modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal ref-picker">
-        <div className="ref-picker-header">
-          <h3>Select Reference Audio</h3>
-          <span className="ref-picker-dir" title={dir}>{dir || 'No directory opened'}</span>
-        </div>
+    <Modal
+      className="ref-picker"
+      title={<>Select Reference Audio <span className="ref-picker-dir" title={dir}>{dir || 'No directory opened'}</span></>}
+      onClose={onClose}
+      footer={<>
+        <span className="modal-footer-spacer">{checked.size > 0 ? `${checked.size} selected` : ''}</span>
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={handleOK} disabled={checked.size === 0}>Add</button>
+      </>}
+    >
         <div className="ref-picker-filter">
           <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Search..." autoFocus />
           <label>
@@ -124,14 +123,8 @@ export default function RefPicker({ onSelect, onClose }: Props) {
             </tbody>
           </table>
         </div>
-        <div className="ref-picker-footer">
-          <span>{checked.size > 0 ? `${checked.size} selected` : ''}</span>
-          <button onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={handleOK} disabled={checked.size === 0}>Add</button>
-        </div>
         <audio ref={el => { audioRef.current = el; vol.ref(el) }}
           onVolumeChange={vol.onVolumeChange} onEnded={() => setPlaying(-1)} />
-      </div>
-    </div>
+    </Modal>
   )
 }

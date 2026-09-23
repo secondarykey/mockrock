@@ -152,17 +152,21 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 
 ## 音声作成（Irodori-TTS）
 
-ツールバーの **Voice** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。接続先は **Host**（既定 `127.0.0.1`）と **Port**（既定 `7861`）で指定し、起動時もそのまま `--server-name` / `--server-port` として渡すので、ポートは自由に変えられます。
+ツールバーの **Voice** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。
 
-- **サーバ（Server）** — Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py`を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`）。標準出力・標準エラーは **Log** に表示される。mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
+画面はテキスト・キャプションの入力（左）と生成結果（右）だけで、人物とサーバはツールバーから開くダイアログで扱います。
+
+- **ツールバー** — 人物の選択、**Persons...**（人物の管理）、サーバの状態（押すとサーバ設定）と Start / Stop
+- **生成** — テキストと今回の演技指示（キャプション）を入れて **Generate**（Ctrl+Enter）。サーバへ送るキャプションは「人物のキャプション + 改行 + 今回のキャプション」。結果は右に積まれ、最新のものが自動で再生される
+- **人物（Persons...）** — 名前・声質のキャプション・シード・参照音声を持つ。ID は UUID v7。Irodori-TTS には話者を登録・命名する API が無いため、人物はすべて mockrock 側で管理する（`%APPDATA%\mockrock\persons.json`）
+  - **シード** — 空ならランダム。生成結果の **Keep seed** でそのとき使われたシードを人物に固定でき、同じ声を再現しやすくなる
+  - **参照音声** — 指定するとその声に寄せる（生成のたびにサーバへアップロードする）。**Select...** で mockrock で開いている一覧から（テキスト検索・お気に入り絞り込み・試聴可）、**Import...** で任意のファイルから追加する
+- **サーバ（状態表示を押す）** — 接続先は **Host**（既定 `127.0.0.1`）と **Port**（既定 `7861`）。起動時もそのまま `--server-name` / `--server-port` として渡すので、ポートは自由に変えられる
+  - Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはダイアログ右側に表示される
+  - mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
   - uv は未指定なら PATH と winget・インストーラの既定の場所から探す。ディレクトリは `Documents\Irodori-TTS` があれば既定値になる
-  - 設定は `%APPDATA%\mockrockoice.json` に保存される
-
-- **人物（Person）** — 名前・声質のキャプション・シード・参照音声を持つ。ID は UUID v7。Irodori-TTS には話者を登録・命名する API が無いため、人物はすべて mockrock 側で管理する（`%APPDATA%\mockrock\persons.json`）
-- **生成** — 人物を選び、テキストと今回の演技指示（キャプション）を指定する。サーバへ送るキャプションは「人物のキャプション + 改行 + 今回のキャプション」
-- **シード** — 空ならランダム。生成結果の **Keep seed** でそのとき使われたシードを人物に固定でき、同じ声を再現しやすくなる
-- **参照音声** — 指定するとその声に寄せる（生成のたびにサーバへアップロードする）。**Select...** で mockrock で開いている一覧から（テキスト検索・お気に入り絞り込み・試聴可）、**Import...** で任意のファイルから追加する
-- **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrockoices`）。一覧（list.tsv）への追加は未対応
+  - 設定は `%APPDATA%\mockrock\voice.json` に保存される
+- **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrock\voices`、サーバ設定で変更）。一覧（list.tsv）への追加は未対応
 
 ## パッケージ構成
 
