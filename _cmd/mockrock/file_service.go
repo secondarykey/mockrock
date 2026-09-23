@@ -123,6 +123,14 @@ func (s *FileService) registerAllowed() {
 	}
 }
 
+// mediaURL は一覧外のファイル（作成した音声など）を配信許可して URL を返す
+func (s *FileService) mediaURL(path string) string {
+	s.mu.Lock()
+	s.allowed[path] = struct{}{}
+	s.mu.Unlock()
+	return buildFileURL(s.port, s.secret, path)
+}
+
 // toRefreshResult はdataMu保持中に呼ぶこと
 func (s *FileService) toRefreshResult() *RefreshResult {
 	return &RefreshResult{

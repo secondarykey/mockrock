@@ -56,6 +56,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 - **自動保存** — テキスト編集・お気に入り・文字起こし結果は操作ごとに保存される（Save ボタンは手動保存用に残置）
 - **Movie Split** — 動画から台詞区間を WAV として切り出す。完了後はその出力先を自動で開く（詳細は「[動画からの台詞切り出し](#動画からの台詞切り出し)」）
 - **Rename Files** — 文字起こしテキストを元に `00001_テキスト.拡張子` 形式へ一括リネーム（拡張子は元のまま。誤操作防止のため2度押しで確定。Windows で使えない文字は `_` に置換）
+- **Voice** — Irodori-TTS で人物ごとに音声を作成する（詳細は「[音声作成](#音声作成irodori-tts)」）
 - whisper.cpp による一括／個別の自動文字起こし、連続入力モード（ループ再生）、自動再生、検索フィルタ・ソート・お気に入り
 
 ### 外部ツール
@@ -148,10 +149,21 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 
 実行中は「音声の取り出し」「文字起こし（whisper の進捗率）」「無音検出」「書き出し」の各段階が表示されます。出力先の絶対パスは開始時の `output:` 行と終了時に表示されます。
 
+## 音声作成（Irodori-TTS）
+
+ツールバーの **Voice** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバ（既定 `http://127.0.0.1:7861/`）が起動していることが前提です。
+
+- **人物（Person）** — 名前・声質のキャプション・シード・参照音声を持つ。ID は UUID v7。Irodori-TTS には話者を登録・命名する API が無いため、人物はすべて mockrock 側で管理する（`%APPDATA%\mockrock\persons.json`）
+- **生成** — 人物を選び、テキストと今回の演技指示（キャプション）を指定する。サーバへ送るキャプションは「人物のキャプション + 改行 + 今回のキャプション」
+- **シード** — 空ならランダム。生成結果の **Keep seed** でそのとき使われたシードを人物に固定でき、同じ声を再現しやすくなる
+- **参照音声** — 指定するとその声に寄せる（生成のたびにサーバへアップロードする）
+- **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrockoices`）。一覧（list.tsv）への追加は未対応
+
 ## パッケージ構成
 
 - `audio/` — TSV リストファイル管理（`ListFile` / `Transcription`）。SHA-256 ハッシュでファイルを識別しリネームを追跡
 - `transcribe/` — whisper.cpp / ffmpeg の実行（OGG→WAV 変換、文字起こし、台詞区間の検出、無音検出、区間の切り出し）
+- `tts/` — Irodori-TTS（Gradio API）クライアントと人物（`Person`）の保存
 - `split/` — 上記を組み合わせて動画を WAV 群と `list.tsv` に書き出す（CLI・アプリ共通）
 - `_cmd/mockrock/` — Wails v3 アプリ本体（独立モジュール、上記パッケージを利用）
 

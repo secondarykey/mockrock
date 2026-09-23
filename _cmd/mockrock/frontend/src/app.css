@@ -577,3 +577,260 @@ audio {
   gap: 4px;
   cursor: pointer;
 }
+
+/* Voice */
+.toolbar-spacer {
+  flex: 1;
+}
+
+.voice-view textarea {
+  width: 100%;
+  padding: 4px 8px;
+  background: #0a0a1a;
+  color: #e0e0e0;
+  border: 1px solid #333;
+  border-radius: 3px;
+  font-size: 12px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.voice-persons {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  border-right: 1px solid #0f3460;
+}
+
+.voice-person-list {
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid #0f3460;
+}
+
+.voice-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 8px;
+}
+
+.voice-section-header h3 {
+  font-size: 13px;
+  color: #888;
+  text-transform: uppercase;
+}
+
+.voice-section-header button,
+.voice-small-btn,
+.voice-editor-actions button {
+  padding: 4px 12px;
+  background: #0f3460;
+  color: #e0e0e0;
+  border: 1px solid #533483;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.voice-section-header button:hover,
+.voice-small-btn:hover,
+.voice-editor-actions button:hover:not(:disabled) {
+  background: #533483;
+}
+
+.voice-editor-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.voice-editor-actions button.danger-armed-btn {
+  background: #83341e;
+  border-color: #aa5c46;
+}
+
+.voice-person-list ul {
+  list-style: none;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.voice-person-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #1a1a3e;
+}
+
+.voice-person-list li:hover {
+  background: #1a1a3e;
+}
+
+.voice-person-list li.selected {
+  background: #2a1f4e;
+}
+
+.voice-person-name {
+  font-size: 13px;
+  color: #e0e0e0;
+}
+
+.voice-person-caption {
+  font-size: 11px;
+  color: #777;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-person-editor {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.voice-person-id {
+  font-family: monospace;
+  font-size: 11px;
+  color: #666;
+  margin-bottom: 12px;
+  user-select: text;
+}
+
+.voice-ref-list {
+  list-style: none;
+  margin-bottom: 6px;
+}
+
+.voice-ref-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: #bbb;
+}
+
+.voice-ref-list li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-ref-list li button {
+  padding: 0 6px;
+  background: none;
+  color: #888;
+  border: 1px solid #333;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.voice-editor-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.voice-generate {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.voice-server-status {
+  width: 10px;
+  height: 10px;
+  margin: auto 4px;
+  border-radius: 50%;
+  background: #555;
+  flex-shrink: 0;
+}
+
+.voice-server-status.ok {
+  background: #6fbf73;
+}
+
+.voice-server-status.ng {
+  background: #c0504d;
+}
+
+.voice-current-person {
+  font-size: 13px;
+  color: #c0a0e0;
+}
+
+.voice-seconds input {
+  width: 100px;
+}
+
+.voice-history {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voice-history-item {
+  padding: 8px;
+  background: #16213e;
+  border: 1px solid #0f3460;
+  border-radius: 4px;
+}
+
+.voice-history-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.voice-history-file {
+  font-size: 11px;
+  color: #666;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-history-text {
+  font-size: 12px;
+  color: #ccc;
+  margin-bottom: 2px;
+}
+
+.voice-history-caption {
+  font-size: 11px;
+  color: #888;
+  white-space: pre-wrap;
+  margin-bottom: 4px;
+}
+
+.voice-history-item audio {
+  width: 100%;
+  height: 32px;
+}
+
+.voice-history-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #777;
+  margin-top: 4px;
+}
+
+.voice-generate .progress-info span {
+  word-break: break-all;
+}
+
+.voice-history-head .voice-person-name {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

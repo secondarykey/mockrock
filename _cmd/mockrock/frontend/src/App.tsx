@@ -6,6 +6,7 @@ import Player, { PlayerHandle } from './components/Player'
 import TranscribePanel from './components/TranscribePanel'
 import SplitPanel from './components/SplitPanel'
 import ContinuousInput from './components/ContinuousInput'
+import VoiceView from './components/VoiceView'
 import './app.css'
 
 interface FileInfo {
@@ -40,6 +41,7 @@ function App() {
   const [audioURL, setAudioURL] = useState<string>('')
   const [dir, setDir] = useState<string>('')
   const [continuousMode, setContinuousMode] = useState(false)
+  const [voiceMode, setVoiceMode] = useState(false)
   const [autoPlayMode, setAutoPlayMode] = useState(false)
   const [loopGap, setLoopGap] = useState(2)
   const [sortKey, setSortKey] = useState<SortKey>('no')
@@ -293,6 +295,11 @@ function App() {
   return (
     <div className="app">
       <header className="toolbar">
+        <button onClick={() => setVoiceMode(v => !v)} disabled={continuousMode}
+          className={voiceMode ? 'active-mode-btn' : ''}>
+          Voice
+        </button>
+        {voiceMode ? <span className="toolbar-spacer" /> : (<>
         <button onClick={handleSelectDir}>Open Directory</button>
         <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
         <span className="dir-path">{dir || 'No directory selected'}</span>
@@ -325,8 +332,10 @@ function App() {
           </>
         )}
         <button onClick={handleSave} disabled={files.length === 0}>Save</button>
+        </>)}
       </header>
 
+      {voiceMode ? <VoiceView /> : (
       <div className="main-content">
         <div className="left-panel">
           <FileList
@@ -381,6 +390,7 @@ function App() {
           )}
         </div>
       </div>
+      )}
     </div>
   )
 }
