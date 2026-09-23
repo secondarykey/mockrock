@@ -53,7 +53,7 @@ const HistoryAudio = forwardRef<HTMLAudioElement, { src: string }>(({ src }, ref
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p
 
 export default function VoiceView() {
-  const [config, setConfig] = useState<VoiceConfig>({ server: '', outDir: '', serverDir: '', uv: '', syncExtra: '' })
+  const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '' })
   const [loaded, setLoaded] = useState(false)
 
   const [persons, setPersons] = useState<Person[]>([])

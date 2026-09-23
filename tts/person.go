@@ -23,7 +23,7 @@ type Person struct {
 	// Seed を固定すると同じキャプションで声がぶれにくくなる（空ならランダム）
 	Seed string `json:"seed"`
 	// RefWavs は参照音声（ローカルパス）。指定するとその声に寄せる
-	RefWavs []string `json:"refWavs"`
+	RefWavs []string  `json:"refWavs"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
 }

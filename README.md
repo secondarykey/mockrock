@@ -152,9 +152,9 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 
 ## 音声作成（Irodori-TTS）
 
-ツールバーの **Voice** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバ（既定 `http://127.0.0.1:7861/`）を使います。
+ツールバーの **Voice** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。接続先は **Host**（既定 `127.0.0.1`）と **Port**（既定 `7861`）で指定し、起動時もそのまま `--server-name` / `--server-port` として渡すので、ポートは自由に変えられます。
 
-- **サーバ（Server）** — Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py`（URL のホスト・ポートを引数に渡す）を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`）。標準出力・標準エラーは **Log** に表示される。mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
+- **サーバ（Server）** — Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py`を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`）。標準出力・標準エラーは **Log** に表示される。mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
   - uv は未指定なら PATH と winget・インストーラの既定の場所から探す。ディレクトリは `Documents\Irodori-TTS` があれば既定値になる
   - 設定は `%APPDATA%\mockrockoice.json` に保存される
 

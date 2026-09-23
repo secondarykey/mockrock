@@ -6,8 +6,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,8 +38,14 @@ type ServerConfig struct {
 	UV string
 	// Extra は uv sync --extra に渡す値（cu128 など）
 	Extra string
-	// URL はサーバの URL。ホストとポートを起動引数に使う
-	URL string
+	// Host / Port は待ち受け先（--server-name / --server-port に渡す）
+	Host string
+	Port int
+}
+
+// URL は接続先の URL を返す
+func (c ServerConfig) URL() string {
+	return ServerURL(c.Host, c.Port)
 }
 
 // Server は uv 経由で Irodori-TTS の Gradio サーバを起動・停止し、出力を集める
@@ -79,9 +83,13 @@ func (s *Server) Logs() []string {
 // Start はサーバを起動する。応答が返るようになった時点で running になる
 func (s *Server) Start(cfg ServerConfig) error {
 
-	host, port, err := hostPort(cfg.URL)
-	if err != nil {
-		return err
+	host := strings.TrimSpace(cfg.Host)
+	if host == "" {
+		host = DefaultHost
+	}
+	port := cfg.Port
+	if port <= 0 || port > 65535 {
+		return fmt.Errorf("invalid port: %d", cfg.Port)
 	}
 	if _, err := os.Stat(filepath.Join(cfg.Dir, ServerScript)); err != nil {
 		return fmt.Errorf("%s not found in %q", ServerScript, cfg.Dir)
@@ -90,15 +98,15 @@ func (s *Server) Start(cfg ServerConfig) error {
 	// 別に起動しているサーバがあればポートが衝突するため起動しない
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	if NewClient(cfg.URL).Ping(ctx) == nil {
-		return fmt.Errorf("a server is already running at %s", cfg.URL)
+	if NewClient(cfg.URL()).Ping(ctx) == nil {
+		return fmt.Errorf("a server is already running at %s", cfg.URL())
 	}
 
 	args := []string{"run", "--no-sync", "python", ServerScript,
 		"--server-name", host, "--server-port", strconv.Itoa(port)}
 
 	return s.run(cfg, StateStarting, args, func() {
-		s.waitReady(cfg.URL)
+		s.waitReady(cfg.URL())
 	})
 }
 
@@ -273,25 +281,6 @@ func scanLinesCR(data []byte, atEOF bool) (advance int, token []byte, err error)
 		return len(data), data, nil
 	}
 	return 0, nil, nil
-}
-
-func hostPort(u string) (string, int, error) {
-	if u == "" {
-		u = DefaultServer
-	}
-	pu, err := url.Parse(u)
-	if err != nil {
-		return "", 0, fmt.Errorf("invalid server url: %w", err)
-	}
-	host, portStr, err := net.SplitHostPort(pu.Host)
-	if err != nil {
-		return "", 0, fmt.Errorf("server url needs host:port: %s", u)
-	}
-	port, err := strconv.Atoi(portStr)
-	if err != nil {
-		return "", 0, fmt.Errorf("invalid port: %s", portStr)
-	}
-	return host, port, nil
 }
 
 // ResolveUV は uv の実行ファイルを探す。

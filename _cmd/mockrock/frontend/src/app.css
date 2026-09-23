@@ -1170,3 +1170,22 @@ audio {
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+.server-addr-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.server-host {
+  flex: 1;
+  min-width: 0;
+}
+
+.server-port {
+  width: 80px;
+}
+
+.server-addr-row .voice-server-status {
+  margin: 0 4px 8px;
+}

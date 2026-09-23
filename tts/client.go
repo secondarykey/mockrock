@@ -12,16 +12,34 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
-// DefaultServer は Irodori-TTS の既定の URL
-const DefaultServer = "http://127.0.0.1:7861/"
+// Irodori-TTS（gradio_app_voicedesign.py）の既定の待ち受け先
+const (
+	DefaultHost   = "127.0.0.1"
+	DefaultPort   = 7861
+	DefaultServer = "http://127.0.0.1:7861/"
+)
+
+// ServerURL はホストとポートから API の URL を組み立てる
+func ServerURL(host string, port int) string {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		host = DefaultHost
+	}
+	if port <= 0 {
+		port = DefaultPort
+	}
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/"
+}
 
 // Client は Irodori-TTS の Gradio API クライアント
 type Client struct {

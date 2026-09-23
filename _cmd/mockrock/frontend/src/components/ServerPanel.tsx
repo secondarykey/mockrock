@@ -3,7 +3,8 @@ import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
 
 export interface VoiceConfig {
-  server: string
+  host: string
+  port: number
   outDir: string
   serverDir: string
   uv: string
@@ -62,16 +63,16 @@ export default function ServerPanel({ config, onChange }: Props) {
     try { localStorage.setItem(LOG_OPEN_KEY, logOpen ? '1' : '0') } catch { /* 無視 */ }
   }, [logOpen])
 
-  // 起動中は running になるまで、それ以外は URL の変更や状態の変化で到達確認する
+  // 起動中は running になるまで、それ以外はホスト・ポートの変更や状態の変化で到達確認する
   useEffect(() => {
-    if (!config.server) return
+    if (!config.port) return
     const t = setTimeout(() => {
       VoiceService.CheckServer()
         .then(() => setReachable('ok'))
         .catch(() => setReachable('ng'))
     }, 400)
     return () => clearTimeout(t)
-  }, [config.server, state])
+  }, [config.host, config.port, state])
 
   // 末尾を見ているときだけ自動で追従する
   useEffect(() => {
@@ -123,13 +124,18 @@ export default function ServerPanel({ config, onChange }: Props) {
         <span className={`server-state ${external ? 'external' : state}`}>{statusLabel}</span>
       </div>
 
-      <div className="form-row">
-        <label>URL:</label>
-        <div className="input-with-btn">
-          <input value={config.server} onChange={e => onChange({ server: e.target.value })} disabled={busy} />
-          <span className={`voice-server-status ${reachable}`}
-            title={reachable === 'ok' ? 'Connected' : reachable === 'ng' ? 'Not reachable' : ''} />
+      <div className="form-row server-addr-row">
+        <div className="server-host">
+          <label>Host:</label>
+          <input value={config.host} onChange={e => onChange({ host: e.target.value })} disabled={busy} />
         </div>
+        <div className="server-port">
+          <label>Port:</label>
+          <input type="number" min={1} max={65535} value={config.port || ''}
+            onChange={e => onChange({ port: parseInt(e.target.value, 10) || 0 })} disabled={busy} />
+        </div>
+        <span className={`voice-server-status ${reachable}`}
+          title={reachable === 'ok' ? 'Connected' : reachable === 'ng' ? 'Not reachable' : ''} />
       </div>
 
       <div className="form-row">

@@ -18,7 +18,9 @@ import (
 
 // VoiceConfig は音声作成の設定（voice.json に保存する）
 type VoiceConfig struct {
-	Server string `json:"server"`
+	// Host / Port は Irodori-TTS の待ち受け先（起動時の引数と接続先の両方に使う）
+	Host   string `json:"host"`
+	Port   int    `json:"port"`
 	OutDir string `json:"outDir"`
 	// ServerDir は Irodori-TTS のディレクトリ（サーバをこのアプリから起動する場合）
 	ServerDir string `json:"serverDir"`
@@ -82,7 +84,8 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 		server:     tts.NewServer(),
 		configPath: filepath.Join(base, "voice.json"),
 		config: VoiceConfig{
-			Server:    tts.DefaultServer,
+			Host:      tts.DefaultHost,
+			Port:      tts.DefaultPort,
 			OutDir:    filepath.Join(base, "voices"),
 			SyncExtra: "cu128",
 		},
@@ -138,7 +141,7 @@ func (s *VoiceService) SetConfig(cfg VoiceConfig) error {
 
 func (s *VoiceService) serverConfig() tts.ServerConfig {
 	cfg := s.GetConfig()
-	return tts.ServerConfig{Dir: cfg.ServerDir, UV: cfg.UV, Extra: cfg.SyncExtra, URL: cfg.Server}
+	return tts.ServerConfig{Dir: cfg.ServerDir, UV: cfg.UV, Extra: cfg.SyncExtra, Host: cfg.Host, Port: cfg.Port}
 }
 
 // StartServer は Irodori-TTS のサーバを起動する。
@@ -187,7 +190,7 @@ func (s *VoiceService) GetConfig() VoiceConfig {
 func (s *VoiceService) CheckServer() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return tts.NewClient(s.GetConfig().Server).Ping(ctx)
+	return tts.NewClient(s.serverConfig().URL()).Ping(ctx)
 }
 
 func (s *VoiceService) ListPersons() []tts.Person {
@@ -238,6 +241,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	}
 
 	cfg := s.GetConfig()
+	serverURL := s.serverConfig().URL()
 	ctx, cancel := context.WithCancel(context.Background())
 	s.mu.Lock()
 	s.cancel = cancel
@@ -261,7 +265,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 			cancel()
 		}()
 
-		res, err := tts.NewClient(cfg.Server).Generate(ctx, treq)
+		res, err := tts.NewClient(serverURL).Generate(ctx, treq)
 		if err == nil {
 			var path string
 			path, err = writeVoice(cfg.OutDir, person.Name, req.Text, res.WAV)
