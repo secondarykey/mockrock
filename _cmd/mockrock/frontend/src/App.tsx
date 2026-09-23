@@ -7,6 +7,7 @@ import TranscribePanel from './components/TranscribePanel'
 import SplitPanel from './components/SplitPanel'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
+import { MasterVolume } from './volume'
 import './app.css'
 
 interface FileInfo {
@@ -333,6 +334,7 @@ function App() {
         )}
         <button onClick={handleSave} disabled={files.length === 0}>Save</button>
         </>)}
+        <MasterVolume />
       </header>
 
       {voiceMode ? <VoiceView /> : (

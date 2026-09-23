@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, forwardRef } from 'react'
+import { useAudioVolume } from '../volume'
 import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
 import * as FileService from '@bindings/fileservice.js'
@@ -31,38 +32,19 @@ const emptyPerson = (): Person => ({
 // 作成・更新日時はGo側で付けるため送らない（空文字は time.Time に変換できない）
 const toPayload = ({ created, updated, ...p }: Person) => p
 
-const VOLUME_KEY = 'mockrock.voice.volume'
-
-const loadVolume = () => {
-  try {
-    const v = parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
-    if (v >= 0 && v <= 1) return v
-  } catch { /* 保存できない環境では既定値 */ }
-  return 0.5
-}
-
-// 生成履歴の各プレイヤーで音量を共有する（どれかで変えると全体に反映）
-const HistoryAudio = forwardRef<HTMLAudioElement, {
-  src: string
-  volume: number
-  onVolumeChange: (v: number) => void
-}>(({ src, volume, onVolumeChange }, ref) => {
-  const localRef = useRef<HTMLAudioElement | null>(null)
-  useEffect(() => {
-    const a = localRef.current
-    if (a && Math.abs(a.volume - volume) > 0.001) a.volume = volume
-  }, [volume, src])
+// 生成履歴のプレイヤー（音量はマスタに従う）
+const HistoryAudio = forwardRef<HTMLAudioElement, { src: string }>(({ src }, ref) => {
+  const vol = useAudioVolume()
   return (
     <audio
       ref={el => {
-        localRef.current = el
-        if (el) el.volume = volume
+        vol.ref(el)
         if (typeof ref === 'function') ref(el)
         else if (ref) ref.current = el
       }}
       src={src}
       controls
-      onVolumeChange={e => onVolumeChange(e.currentTarget.volume)}
+      onVolumeChange={vol.onVolumeChange}
     />
   )
 })
@@ -87,7 +69,6 @@ export default function VoiceView() {
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
   const [history, setHistory] = useState<Generated[]>([])
-  const [volume, setVolume] = useState(loadVolume)
   const [listDir, setListDir] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
 
@@ -147,10 +128,6 @@ export default function VoiceView() {
     }, 400)
     return () => clearTimeout(t)
   }, [loaded, server])
-
-  useEffect(() => {
-    try { localStorage.setItem(VOLUME_KEY, String(volume)) } catch { /* 無視 */ }
-  }, [volume])
 
   const selectPerson = (p: Person) => {
     setSelectedId(p.id)
@@ -266,7 +243,7 @@ export default function VoiceView() {
   return (
     <div className="main-content voice-view">
       {pickerOpen && (
-        <RefPicker volume={volume} onSelect={handlePickRef} onClose={() => setPickerOpen(false)} />
+        <RefPicker onSelect={handlePickRef} onClose={() => setPickerOpen(false)} />
       )}
       <div className="voice-persons">
         <div className="voice-person-list">
@@ -401,8 +378,7 @@ export default function VoiceView() {
               </div>
               <div className="voice-history-text">{g.text}</div>
               {g.caption && <div className="voice-history-caption">{g.caption}</div>}
-              <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url}
-                volume={volume} onVolumeChange={setVolume} />
+              <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url} />
               <div className="voice-history-foot">
                 <span>seed {g.seedUsed}</span>
                 {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (

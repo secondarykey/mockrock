@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import * as FileService from '@bindings/fileservice.js'
+import { useAudioVolume } from '../volume'
 
 interface FileInfo {
   index: number
@@ -10,7 +11,6 @@ interface FileInfo {
 }
 
 interface Props {
-  volume: number
   onSelect: (paths: string[]) => void
   onClose: () => void
 }
@@ -18,23 +18,20 @@ interface Props {
 const formatDuration = (sec: number) => sec > 0 ? sec.toFixed(1) + 's' : ''
 
 // mockrock で開いている一覧から参照音声を選ぶ
-export default function RefPicker({ volume, onSelect, onClose }: Props) {
+export default function RefPicker({ onSelect, onClose }: Props) {
   const [files, setFiles] = useState<FileInfo[]>([])
   const [dir, setDir] = useState('')
   const [filter, setFilter] = useState('')
   const [favOnly, setFavOnly] = useState(false)
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [playing, setPlaying] = useState(-1)
-  const audioRef = useRef<HTMLAudioElement>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const vol = useAudioVolume()
 
   useEffect(() => {
     FileService.GetDir().then(d => setDir(d as string))
     FileService.GetFiles().then((r: any) => setFiles(r ?? []))
   }, [])
-
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume
-  }, [volume])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -69,7 +66,6 @@ export default function RefPicker({ volume, onSelect, onClose }: Props) {
     }
     try {
       a.src = await FileService.GetFileURL(index)
-      a.volume = volume
       await a.play()
       setPlaying(index)
     } catch (e) {
@@ -133,7 +129,8 @@ export default function RefPicker({ volume, onSelect, onClose }: Props) {
           <button onClick={onClose}>Cancel</button>
           <button className="primary" onClick={handleOK} disabled={checked.size === 0}>Add</button>
         </div>
-        <audio ref={audioRef} onEnded={() => setPlaying(-1)} />
+        <audio ref={el => { audioRef.current = el; vol.ref(el) }}
+          onVolumeChange={vol.onVolumeChange} onEnded={() => setPlaying(-1)} />
       </div>
     </div>
   )

@@ -1027,3 +1027,29 @@ audio {
   opacity: 0.5;
   cursor: default;
 }
+
+/* ボタン類は縮めず、ディレクトリ表示だけを省略表示で縮める */
+.toolbar > * {
+  flex-shrink: 0;
+}
+
+.toolbar > .dir-path {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.toolbar button {
+  white-space: nowrap;
+}
+
+.master-volume {
+  margin-top: 0;
+  margin-left: auto;
+  width: 130px;
+  gap: 6px;
+}
+
+.master-volume .volume-slider {
+  min-width: 0;
+  width: 0;
+}

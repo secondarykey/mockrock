@@ -1,4 +1,5 @@
-import { useRef, useEffect, useState, useImperativeHandle, forwardRef } from 'react'
+import { useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
+import { useVolume } from '../volume'
 
 interface Props {
   url: string
@@ -18,7 +19,7 @@ export interface PlayerHandle {
 const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, onPlayStateChange, onEnded: onEndedProp }, ref) => {
   const audioRef = useRef<HTMLAudioElement>(null)
   const gapTimerRef = useRef<number | null>(null)
-  const [volume, setVolume] = useState(0.5)
+  const { volume, setVolume } = useVolume()
 
   useImperativeHandle(ref, () => ({
     play: () => { audioRef.current?.play() },
@@ -56,7 +57,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
 
   useEffect(() => {
     if (audioRef.current) {
-      audioRef.current.volume = volume
+      if (Math.abs(audioRef.current.volume - volume) > 0.001) audioRef.current.volume = volume
     }
   }, [volume, url])
 
@@ -94,10 +95,6 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
     }
   }, [onPlayStateChange, onEndedProp, url, loop, loopGap])
 
-  const handleVolume = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setVolume(parseFloat(e.target.value))
-  }
-
   if (!url) {
     return (
       <div className="player">
@@ -109,20 +106,8 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
   return (
     <div className="player">
       <div className="player-filename">{fileName}</div>
-      <audio ref={audioRef} controls src={url} crossOrigin="anonymous" style={{ width: '100%' }} />
-      <div className="volume-control">
-        <span className="volume-icon">{volume === 0 ? '🔇' : volume < 0.5 ? '🔉' : '🔊'}</span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={volume}
-          onChange={handleVolume}
-          className="volume-slider"
-        />
-        <span className="volume-label">{Math.round(volume * 100)}%</span>
-      </div>
+      <audio ref={audioRef} controls src={url} crossOrigin="anonymous" style={{ width: '100%' }}
+        onVolumeChange={e => setVolume(e.currentTarget.volume)} />
     </div>
   )
 })
