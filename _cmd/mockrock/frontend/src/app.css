@@ -1430,3 +1430,28 @@ audio {
   background: #83341e;
   color: #eee;
 }
+
+.voice-history-foot {
+  gap: 6px;
+}
+
+.voice-history-seed {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-history-listed {
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: #1f3d2a;
+  color: #6fbf73;
+  font-size: 11px;
+}
+
+.voice-small-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

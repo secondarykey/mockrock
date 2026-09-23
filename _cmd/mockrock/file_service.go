@@ -170,6 +170,33 @@ func (s *FileService) GetFileURL(index int) (string, error) {
 	return buildFileURL(s.port, s.secret, path), nil
 }
 
+// AddFile は一覧の外の音声ファイル（音声作成の結果など）を一覧のディレクトリへコピーし、
+// text を文字起こしとして追加する。一覧の変更は list-changed イベントで通知する
+func (s *FileService) AddFile(src, text string) (*FileInfo, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return nil, fmt.Errorf("no directory opened")
+	}
+
+	if _, err := s.listFile.Add(src, text); err != nil {
+		return nil, err
+	}
+	s.registerAllowed()
+
+	//欠落ファイルがある場合は保存しない（保存すると欠落分の記録が消えるため）
+	if len(s.listFile.LostFiles) == 0 {
+		if err := s.listFile.Save(); err != nil {
+			return nil, fmt.Errorf("save list: %w", err)
+		}
+	}
+
+	application.Get().Event.Emit("list-changed")
+
+	info := s.toFileInfos()[len(s.listFile.Lines)-1]
+	return &info, nil
+}
+
 func (s *FileService) UpdateValue(index int, value string) error {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()

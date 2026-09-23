@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, forwardRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
+import * as FileService from '@bindings/fileservice.js'
 import { useAudioVolume } from '../volume'
 import PersonDialog from './PersonDialog'
 import ServerDialog from './ServerDialog'
@@ -16,6 +17,8 @@ interface Generated {
   text: string
   personId: string
   personName: string
+  // listed は一覧へ追加したときのファイル名
+  listed?: string
 }
 
 // 生成履歴のプレイヤー（音量はマスタに従う）
@@ -51,6 +54,7 @@ export default function VoiceView() {
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
   const [history, setHistory] = useState<Generated[]>([])
+  const [listDir, setListDir] = useState('')
 
   const [personDialog, setPersonDialog] = useState(false)
   const [serverDialog, setServerDialog] = useState(false)
@@ -75,6 +79,7 @@ export default function VoiceView() {
       setLoaded(true)
     })
     VoiceService.IsRunning().then(r => setRunning(r))
+    FileService.GetDir().then(d => setListDir(d as string))
     loadPersons().then(list => {
       let saved = ''
       try { saved = localStorage.getItem(PERSON_KEY) ?? '' } catch { /* 無視 */ }
@@ -132,6 +137,16 @@ export default function VoiceView() {
     try {
       await VoiceService.SavePerson(toPayload({ ...p, seed: g.seedUsed }) as any)
       await loadPersons()
+    } catch (e) {
+      setStatus('Error: ' + errorText(e))
+    }
+  }
+
+  // 開いている一覧のディレクトリへコピーし、生成したテキストを文字起こしとして登録する
+  const handleAddToList = async (g: Generated) => {
+    try {
+      const info: any = await FileService.AddFile(g.path, g.text)
+      setHistory(prev => prev.map(h => h.path === g.path ? { ...h, listed: info?.fileName ?? '' } : h))
     } catch (e) {
       setStatus('Error: ' + errorText(e))
     }
@@ -264,9 +279,15 @@ export default function VoiceView() {
             {g.caption && <div className="voice-history-caption">{g.caption}</div>}
             <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url} />
             <div className="voice-history-foot">
-              <span>seed {g.seedUsed}</span>
+              <span className="voice-history-seed">seed {g.seedUsed}</span>
               {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (
                 <button className="voice-small-btn" onClick={() => handleKeepSeed(g)}>Keep seed</button>
+              )}
+              {g.listed !== undefined ? (
+                <span className="voice-history-listed" title={g.listed}>Listed</span>
+              ) : (
+                <button className="voice-small-btn" onClick={() => handleAddToList(g)}
+                  disabled={!listDir} title={listDir}>Add to list</button>
               )}
             </div>
           </div>

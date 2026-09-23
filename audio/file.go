@@ -541,3 +541,75 @@ func (f *ListFile) FileName() string {
 func (f *ListFile) Dir() string {
 	return filepath.Dir(f.Path)
 }
+
+// ErrAlreadyListed は同じ内容（ハッシュ）のファイルが一覧に既にある
+var ErrAlreadyListed = fmt.Errorf("already in the list")
+
+// Add は一覧の外にある音声ファイルをディレクトリへコピーし、text を文字起こしとして一覧に加える。
+// 同名のファイルがあれば連番を付ける。保存は呼び出し側で行う
+func (f *ListFile) Add(src, text string) (*Transcription, error) {
+
+	hash := CreateHash(src)
+	if hash == "" {
+		return nil, xerrors.Errorf("read %s: failed", src)
+	}
+	if _, ok := f.workMap[hash]; ok {
+		return nil, ErrAlreadyListed
+	}
+
+	dst, err := uniquePath(filepath.Join(f.Dir(), filepath.Base(src)))
+	if err != nil {
+		return nil, err
+	}
+	if err := copyFile(src, dst); err != nil {
+		return nil, xerrors.Errorf("copy: %w", err)
+	}
+
+	t := LoadTranscription(dst)
+	if t == nil {
+		return nil, xerrors.Errorf("load %s: failed", dst)
+	}
+	t.Text = text
+
+	if f.workMap == nil {
+		f.workMap = make(map[string]*Transcription)
+	}
+	f.Lines = append(f.Lines, t)
+	f.workMap[t.Hash] = t
+	return t, nil
+}
+
+// uniquePath は既存のファイルと重ならないパスを返す（name_2.wav, name_3.wav ...）
+func uniquePath(p string) (string, error) {
+	if _, err := os.Stat(p); os.IsNotExist(err) {
+		return p, nil
+	}
+	ext := filepath.Ext(p)
+	base := strings.TrimSuffix(p, ext)
+	for i := 2; i < 1000; i++ {
+		c := fmt.Sprintf("%s_%d%s", base, i, ext)
+		if _, err := os.Stat(c); os.IsNotExist(err) {
+			return c, nil
+		}
+	}
+	return "", xerrors.Errorf("no free file name for %s", p)
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(dst)
+		return err
+	}
+	return out.Close()
+}

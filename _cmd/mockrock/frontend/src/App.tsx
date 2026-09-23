@@ -286,6 +286,13 @@ function App() {
       }
     })
 
+    // 音声作成の結果が一覧に追加されたとき
+    Events.On('list-changed', () => {
+      FileService.GetFiles().then((result: any) => {
+        if (result) setFiles(result)
+      })
+    })
+
     Events.On('transcribe-complete', () => {
       FileService.GetFiles().then((result: any) => {
         if (result) setFiles(result)
