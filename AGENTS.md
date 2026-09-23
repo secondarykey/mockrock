@@ -23,7 +23,7 @@ go build ./... && go vet ./...
 cd _cmd/mockrock && wails3 generate bindings -ts
 ```
 
-The standalone mains under `_cmd/` (mp4split.go) share one directory with multiple `main()` functions, so `go build ./_cmd/` does NOT compile. Run each as a single file: `go run _cmd/mp4split.go <args>` (see README.md "ツール群").
+The standalone mains under `_cmd/` (mp4split.go, version.go) share one directory with multiple `main()` functions, so `go build ./_cmd/` does NOT compile. Run each as a single file: `go run _cmd/mp4split.go <args>` (see README.md "ツール群").
 
 No test files exist in this project. No linter configuration.
 
@@ -38,6 +38,7 @@ No test files exist in this project. No linter configuration.
   - `SplitService` — splits a movie into dialogue WAVs via the `split` package, in a background goroutine, progress via Wails events (`split-progress`, `split-complete`). Cancellable: the context kills the running ffmpeg/whisper process. It reads the whisper binary/model/language from `TranscribeService`, so `TranscribePanel` pushes its settings to Go on every change.
 - `_cmd/mockrock/frontend/` — React + Vite. Generated bindings live in `frontend/bindings/` (gitignored; regenerate with `wails3 generate bindings -ts`); import via the `@bindings` alias.
 - `_cmd/mp4split.go` — thin CLI over `split` (flag parsing and console output only; no logic of its own).
+- `_cmd/version.go` — version propagation. `_cmd/mockrock/version` is the single source of truth; `go run _cmd/version.go [1.2.3 | -bump | -print]` rewrites `build/config.yml` and `frontend/package.json` to match (no args = resync). Run `wails3 update build-assets` afterwards for the platform info files.
 
 ### Key data flow
 
