@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,7 +19,14 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// バージョンは _cmd/version.go で管理する（このファイルが唯一の正）
+//
+//go:embed version
+var version string
+
 func main() {
+
+	ver := strings.TrimSpace(version)
 
 	tokenBytes := make([]byte, 16)
 	rand.Read(tokenBytes)
@@ -83,7 +91,7 @@ func main() {
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "mockrock",
+		Title:  "mockrock " + ver,
 		Width:  1200,
 		Height: 800,
 		URL:    "/",
