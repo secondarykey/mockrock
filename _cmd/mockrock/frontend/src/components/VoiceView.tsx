@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, forwardRef } from 'react'
 import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
 
@@ -29,6 +29,42 @@ const emptyPerson = (): Person => ({
 // 作成・更新日時はGo側で付けるため送らない（空文字は time.Time に変換できない）
 const toPayload = ({ created, updated, ...p }: Person) => p
 
+const VOLUME_KEY = 'mockrock.voice.volume'
+
+const loadVolume = () => {
+  try {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
+    if (v >= 0 && v <= 1) return v
+  } catch { /* 保存できない環境では既定値 */ }
+  return 0.5
+}
+
+// 生成履歴の各プレイヤーで音量を共有する（どれかで変えると全体に反映）
+const HistoryAudio = forwardRef<HTMLAudioElement, {
+  src: string
+  volume: number
+  onVolumeChange: (v: number) => void
+}>(({ src, volume, onVolumeChange }, ref) => {
+  const localRef = useRef<HTMLAudioElement | null>(null)
+  useEffect(() => {
+    const a = localRef.current
+    if (a && Math.abs(a.volume - volume) > 0.001) a.volume = volume
+  }, [volume, src])
+  return (
+    <audio
+      ref={el => {
+        localRef.current = el
+        if (el) el.volume = volume
+        if (typeof ref === 'function') ref(el)
+        else if (ref) ref.current = el
+      }}
+      src={src}
+      controls
+      onVolumeChange={e => onVolumeChange(e.currentTarget.volume)}
+    />
+  )
+})
+
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p
 
 export default function VoiceView() {
@@ -49,6 +85,7 @@ export default function VoiceView() {
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
   const [history, setHistory] = useState<Generated[]>([])
+  const [volume, setVolume] = useState(loadVolume)
 
   const pendingRef = useRef<{ text: string, personId: string, personName: string } | null>(null)
   const latestAudioRef = useRef<HTMLAudioElement>(null)
@@ -105,6 +142,10 @@ export default function VoiceView() {
     }, 400)
     return () => clearTimeout(t)
   }, [loaded, server])
+
+  useEffect(() => {
+    try { localStorage.setItem(VOLUME_KEY, String(volume)) } catch { /* 無視 */ }
+  }, [volume])
 
   const selectPerson = (p: Person) => {
     setSelectedId(p.id)
@@ -339,7 +380,8 @@ export default function VoiceView() {
               </div>
               <div className="voice-history-text">{g.text}</div>
               {g.caption && <div className="voice-history-caption">{g.caption}</div>}
-              <audio ref={i === 0 ? latestAudioRef : undefined} src={g.url} controls />
+              <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url}
+                volume={volume} onVolumeChange={setVolume} />
               <div className="voice-history-foot">
                 <span>seed {g.seedUsed}</span>
                 {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (
