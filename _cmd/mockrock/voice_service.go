@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,10 +16,22 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// VoiceConfig は音声作成の設定
+// VoiceConfig は音声作成の設定（voice.json に保存する）
 type VoiceConfig struct {
 	Server string `json:"server"`
 	OutDir string `json:"outDir"`
+	// ServerDir は Irodori-TTS のディレクトリ（サーバをこのアプリから起動する場合）
+	ServerDir string `json:"serverDir"`
+	// UV は uv の実行ファイル（空なら自動で探す）
+	UV string `json:"uv"`
+	// SyncExtra は uv sync --extra に渡す値
+	SyncExtra string `json:"syncExtra"`
+}
+
+// ServerStatus はこのアプリから起動したサーバの状態
+type ServerStatus struct {
+	State string `json:"state"`
+	Error string `json:"error"`
 }
 
 // VoiceRequest はフロントから渡す1回の生成指定
@@ -39,8 +53,10 @@ type VoiceResult struct {
 
 // VoiceService は Irodori-TTS で人物ごとの音声を作成する
 type VoiceService struct {
-	fileSvc *FileService
-	store   *tts.PersonStore
+	fileSvc    *FileService
+	store      *tts.PersonStore
+	server     *tts.Server
+	configPath string
 
 	mu     sync.Mutex
 	config VoiceConfig
@@ -60,20 +76,105 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &VoiceService{
-		fileSvc: fileSvc,
-		store:   store,
+	s := &VoiceService{
+		fileSvc:    fileSvc,
+		store:      store,
+		server:     tts.NewServer(),
+		configPath: filepath.Join(base, "voice.json"),
 		config: VoiceConfig{
-			Server: tts.DefaultServer,
-			OutDir: filepath.Join(base, "voices"),
+			Server:    tts.DefaultServer,
+			OutDir:    filepath.Join(base, "voices"),
+			SyncExtra: "cu128",
 		},
-	}, nil
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		dir := filepath.Join(home, "Documents", "Irodori-TTS")
+		if _, err := os.Stat(filepath.Join(dir, tts.ServerScript)); err == nil {
+			s.config.ServerDir = dir
+		}
+	}
+	if b, err := os.ReadFile(s.configPath); err == nil {
+		if err := json.Unmarshal(b, &s.config); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", s.configPath, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+
+	s.server.OnLog = func(line string) {
+		application.Get().Event.Emit("voice-server-log", line)
+	}
+	s.server.OnState = func(state string, err error) {
+		st := ServerStatus{State: state}
+		if err != nil {
+			st.Error = err.Error()
+		}
+		application.Get().Event.Emit("voice-server-state", st)
+	}
+	return s, nil
 }
 
-func (s *VoiceService) SetConfig(cfg VoiceConfig) {
+// ServiceShutdown はアプリ終了時に起動したサーバを止める
+func (s *VoiceService) ServiceShutdown() error {
+	return s.server.Stop()
+}
+
+func (s *VoiceService) SetConfig(cfg VoiceConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if cfg == s.config {
+		return nil
+	}
 	s.config = cfg
+	b, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.configPath), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(s.configPath, b, 0o644)
+}
+
+func (s *VoiceService) serverConfig() tts.ServerConfig {
+	cfg := s.GetConfig()
+	return tts.ServerConfig{Dir: cfg.ServerDir, UV: cfg.UV, Extra: cfg.SyncExtra, URL: cfg.Server}
+}
+
+// StartServer は Irodori-TTS のサーバを起動する。
+// 状態は voice-server-state、出力は voice-server-log イベントで通知する
+func (s *VoiceService) StartServer() error {
+	return s.server.Start(s.serverConfig())
+}
+
+// SyncServer は uv sync で依存を揃える
+func (s *VoiceService) SyncServer() error {
+	return s.server.Sync(s.serverConfig())
+}
+
+func (s *VoiceService) StopServer() error {
+	return s.server.Stop()
+}
+
+func (s *VoiceService) GetServerStatus() ServerStatus {
+	return ServerStatus{State: s.server.State()}
+}
+
+func (s *VoiceService) GetServerLog() []string {
+	return s.server.Logs()
+}
+
+// SelectServerDirectory は Irodori-TTS のディレクトリをダイアログで選択する
+func (s *VoiceService) SelectServerDirectory() (string, error) {
+	return application.Get().Dialog.OpenFile().CanChooseDirectories(true).
+		CanChooseFiles(false).PromptForSingleSelection()
+}
+
+// SelectUVBinary は uv の実行ファイルをダイアログで選択する
+func (s *VoiceService) SelectUVBinary() (string, error) {
+	dlg := application.Get().Dialog.OpenFile()
+	dlg.AddFilter("Executable", "*.exe")
+	return dlg.PromptForSingleSelection()
 }
 
 func (s *VoiceService) GetConfig() VoiceConfig {

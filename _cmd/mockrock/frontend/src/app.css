@@ -1053,3 +1053,120 @@ audio {
   min-width: 0;
   width: 0;
 }
+
+/* Server panel */
+.server-panel {
+  border-bottom: 1px solid #0f3460;
+}
+
+.server-header {
+  padding: 0;
+  margin-bottom: 12px;
+}
+
+.server-header h3 {
+  margin-bottom: 0;
+}
+
+.server-state {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #2a2a3e;
+  color: #999;
+}
+
+.server-state.running,
+.server-state.external {
+  background: #1f3d2a;
+  color: #6fbf73;
+}
+
+.server-state.starting,
+.server-state.syncing,
+.server-state.stopping {
+  background: #3d341f;
+  color: #e0b34c;
+}
+
+.form-row input:disabled {
+  opacity: 0.6;
+}
+
+.server-uv-row {
+  display: flex;
+  gap: 8px;
+}
+
+.server-uv {
+  flex: 1;
+  min-width: 0;
+}
+
+.server-extra {
+  width: 80px;
+}
+
+.server-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.server-actions button {
+  padding: 6px 14px;
+  background: #0f3460;
+  color: #e0e0e0;
+  border: 1px solid #533483;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.server-actions button.primary {
+  flex: 1;
+  background: #533483;
+  border-color: #533483;
+}
+
+.server-actions button.stop-btn {
+  flex: 1;
+  border-color: #8b2252;
+}
+
+.server-actions button.active {
+  background: #2a1f4e;
+  border-color: #7a5caa;
+}
+
+.server-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.server-error {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #e07a7a;
+  word-break: break-all;
+}
+
+.server-log {
+  margin-top: 10px;
+  height: 200px;
+  overflow-y: auto;
+  padding: 6px 8px;
+  background: #07070f;
+  border: 1px solid #222;
+  border-radius: 3px;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #aab;
+  user-select: text;
+}
+
+.server-log div {
+  white-space: pre-wrap;
+  word-break: break-all;
+}

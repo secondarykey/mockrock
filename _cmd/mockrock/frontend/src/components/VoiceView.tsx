@@ -4,6 +4,7 @@ import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
 import * as FileService from '@bindings/fileservice.js'
 import RefPicker from './RefPicker'
+import ServerPanel, { VoiceConfig } from './ServerPanel'
 
 interface Person {
   id: string
@@ -52,10 +53,8 @@ const HistoryAudio = forwardRef<HTMLAudioElement, { src: string }>(({ src }, ref
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p
 
 export default function VoiceView() {
-  const [server, setServer] = useState('')
-  const [outDir, setOutDir] = useState('')
+  const [config, setConfig] = useState<VoiceConfig>({ server: '', outDir: '', serverDir: '', uv: '', syncExtra: '' })
   const [loaded, setLoaded] = useState(false)
-  const [serverStatus, setServerStatus] = useState<'unknown' | 'ok' | 'ng'>('unknown')
 
   const [persons, setPersons] = useState<Person[]>([])
   const [selectedId, setSelectedId] = useState('')
@@ -83,8 +82,7 @@ export default function VoiceView() {
 
   useEffect(() => {
     VoiceService.GetConfig().then((cfg: any) => {
-      setServer(cfg.server)
-      setOutDir(cfg.outDir)
+      setConfig(cfg as VoiceConfig)
       setLoaded(true)
     })
     VoiceService.IsRunning().then(r => setRunning(r))
@@ -116,18 +114,10 @@ export default function VoiceView() {
 
   useEffect(() => {
     if (!loaded) return
-    VoiceService.SetConfig({ server, outDir })
-  }, [loaded, server, outDir])
+    VoiceService.SetConfig(config as any).catch(console.error)
+  }, [loaded, config])
 
-  useEffect(() => {
-    if (!loaded || !server) return
-    const t = setTimeout(() => {
-      VoiceService.CheckServer()
-        .then(() => setServerStatus('ok'))
-        .catch(() => setServerStatus('ng'))
-    }, 400)
-    return () => clearTimeout(t)
-  }, [loaded, server])
+  const patchConfig = (patch: Partial<VoiceConfig>) => setConfig(c => ({ ...c, ...patch }))
 
   const selectPerson = (p: Person) => {
     setSelectedId(p.id)
@@ -202,7 +192,7 @@ export default function VoiceView() {
   const handleSelectOutDir = async () => {
     try {
       const path = await VoiceService.SelectOutputDirectory()
-      if (path) setOutDir(path as string)
+      if (path) patchConfig({ outDir: path as string })
     } catch (e) {
       console.error(e)
     }
@@ -314,22 +304,15 @@ export default function VoiceView() {
       </div>
 
       <div className="voice-generate">
+        {loaded && <ServerPanel config={config} onChange={patchConfig} />}
+
         <div className="transcribe-panel">
           <h3>Generate</h3>
 
           <div className="form-row">
-            <label>Server:</label>
-            <div className="input-with-btn">
-              <input value={server} onChange={e => setServer(e.target.value)} />
-              <span className={`voice-server-status ${serverStatus}`}
-                title={serverStatus === 'ok' ? 'Connected' : serverStatus === 'ng' ? 'Not reachable' : ''} />
-            </div>
-          </div>
-
-          <div className="form-row">
             <label>Output:</label>
             <div className="input-with-btn">
-              <input value={outDir} onChange={e => setOutDir(e.target.value)} />
+              <input value={config.outDir} onChange={e => patchConfig({ outDir: e.target.value })} />
               <button onClick={handleSelectOutDir}>...</button>
             </div>
           </div>
