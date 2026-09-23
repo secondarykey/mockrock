@@ -107,6 +107,8 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 		return nil, err
 	}
 
+	s.fillRefHashes()
+
 	s.server.OnLog = func(line string) {
 		application.Get().Event.Emit("voice-server-log", line)
 	}
@@ -207,7 +209,32 @@ func (s *VoiceService) SavePerson(p tts.Person) (tts.Person, error) {
 		return tts.Person{}, fmt.Errorf("name is required")
 	}
 	p.Seed = strings.TrimSpace(p.Seed)
+	for i := range p.RefWavs {
+		fillRefWav(&p.RefWavs[i])
+	}
 	return s.store.Save(p)
+}
+
+func (s *VoiceService) emitPersonsChanged() {
+	if app := application.Get(); app != nil {
+		app.Event.Emit("persons-changed")
+	}
+}
+
+// fillRefHashes は旧形式（パスのみ）の参照音声にハッシュとサイズを補う。
+// 以後はエクスプローラ等でリネーム・移動されても引き当て直せる
+func (s *VoiceService) fillRefHashes() {
+	for _, p := range s.store.List() {
+		changed := false
+		for i := range p.RefWavs {
+			if p.RefWavs[i].Hash == "" && fillRefWav(&p.RefWavs[i]) {
+				changed = true
+			}
+		}
+		if changed {
+			s.store.Save(p)
+		}
+	}
 }
 
 func (s *VoiceService) DeletePerson(id string) error {
@@ -239,6 +266,18 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	if !ok {
 		return fmt.Errorf("person is required")
 	}
+
+	// 参照音声がリネーム・移動されていればハッシュで引き当て直し、人物にも反映する
+	changed, err := s.resolveRefWavs(&person)
+	if changed {
+		if _, serr := s.store.Save(person); serr == nil {
+			s.emitPersonsChanged()
+		}
+	}
+	if err != nil {
+		return err
+	}
+
 	if !s.running.CompareAndSwap(false, true) {
 		return fmt.Errorf("already running")
 	}
@@ -254,7 +293,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	treq.Text = req.Text
 	treq.Caption = joinCaption(person.Caption, req.Caption)
 	treq.Seed = person.Seed
-	treq.RefWavs = person.RefWavs
+	treq.RefWavs = person.RefPaths()
 	treq.Seconds = strings.TrimSpace(req.Seconds)
 
 	app := application.Get()

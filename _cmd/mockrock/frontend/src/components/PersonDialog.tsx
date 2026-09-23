@@ -85,7 +85,9 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
   }
 
   const addRefs = (paths: string[]) => {
-    const added = paths.filter(p => !draft.refWavs.includes(p))
+    const added = paths
+      .filter(p => !draft.refWavs.some(r => r.path === p))
+      .map(p => ({ path: p, hash: '', size: 0 }))
     if (added.length > 0) update({ refWavs: [...draft.refWavs, ...added] })
   }
 
@@ -159,9 +161,9 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
           <div className="form-row">
             <label>Reference audio:</label>
             <ul className="voice-ref-list">
-              {draft.refWavs.map((p, i) => (
-                <li key={p} title={p}>
-                  <span>{baseName(p)}</span>
+              {draft.refWavs.map((r, i) => (
+                <li key={r.path} title={r.path}>
+                  <span>{baseName(r.path)}</span>
                   <button onClick={() => update({ refWavs: draft.refWavs.filter((_, j) => j !== i) })}>x</button>
                 </li>
               ))}

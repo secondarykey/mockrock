@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,10 +24,44 @@ type Person struct {
 	Caption string `json:"caption"`
 	// Seed を固定すると同じキャプションで声がぶれにくくなる（空ならランダム）
 	Seed string `json:"seed"`
-	// RefWavs は参照音声（ローカルパス）。指定するとその声に寄せる
-	RefWavs []string  `json:"refWavs"`
+	// RefWavs は参照音声。指定するとその声に寄せる
+	RefWavs []RefWav  `json:"refWavs"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
+}
+
+// RefWav は参照音声。パスが変わっても（リネーム・移動）ハッシュとサイズで引き当て直せるようにする
+type RefWav struct {
+	Path string `json:"path"`
+	// Hash は内容の SHA-256（一覧の list.tsv と同じ値）
+	Hash string `json:"hash"`
+	Size int64  `json:"size"`
+}
+
+// UnmarshalJSON は旧形式（パスの文字列だけ）も読めるようにする
+func (r *RefWav) UnmarshalJSON(b []byte) error {
+	var path string
+	if err := json.Unmarshal(b, &path); err == nil {
+		*r = RefWav{Path: path}
+		return nil
+	}
+	type plain RefWav
+	return json.Unmarshal(b, (*plain)(r))
+}
+
+// clone は参照音声のスライスも複製したコピーを返す（呼び出し側の変更をストアへ漏らさない）
+func (p Person) clone() Person {
+	p.RefWavs = append([]RefWav(nil), p.RefWavs...)
+	return p
+}
+
+// RefPaths は参照音声のパスを返す
+func (p Person) RefPaths() []string {
+	paths := make([]string, len(p.RefWavs))
+	for i, r := range p.RefWavs {
+		paths[i] = r.Path
+	}
+	return paths
 }
 
 // PersonStore は人物を JSON ファイルで保持する
@@ -57,7 +93,7 @@ func (s *PersonStore) List() []Person {
 	defer s.mu.Unlock()
 	list := make([]Person, len(s.persons))
 	for i, p := range s.persons {
-		list[i] = *p
+		list[i] = p.clone()
 	}
 	return list
 }
@@ -67,7 +103,7 @@ func (s *PersonStore) Get(id string) (Person, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if p := s.find(id); p != nil {
-		return *p, true
+		return p.clone(), true
 	}
 	return Person{}, false
 }
@@ -86,7 +122,8 @@ func (s *PersonStore) Save(p Person) (Person, error) {
 		p.ID = id
 		p.Created = now
 		p.Updated = now
-		s.persons = append(s.persons, &p)
+		cp := p.clone()
+		s.persons = append(s.persons, &cp)
 	} else {
 		cur := s.find(p.ID)
 		if cur == nil {
@@ -94,12 +131,46 @@ func (s *PersonStore) Save(p Person) (Person, error) {
 		}
 		p.Created = cur.Created
 		p.Updated = now
-		*cur = p
+		*cur = p.clone()
 	}
 	if err := s.write(); err != nil {
 		return Person{}, err
 	}
 	return p, nil
+}
+
+// ReplaceRefPaths は参照音声のパスを置き換える（old → new）。置き換えた件数を返す
+func (s *PersonStore) ReplaceRefPaths(renames map[string]string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	byKey := make(map[string]string, len(renames))
+	for o, n := range renames {
+		byKey[pathKey(o)] = n
+	}
+
+	n := 0
+	for _, p := range s.persons {
+		for i, r := range p.RefWavs {
+			if np, ok := byKey[pathKey(r.Path)]; ok && np != r.Path {
+				p.RefWavs[i].Path = np
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	return n, s.write()
+}
+
+// pathKey はパスの比較用の表記（区切り文字をそろえ、Windows では大文字小文字を区別しない）
+func pathKey(p string) string {
+	p = filepath.Clean(p)
+	if runtime.GOOS == "windows" {
+		p = strings.ToLower(p)
+	}
+	return p
 }
 
 // Delete は人物を削除する

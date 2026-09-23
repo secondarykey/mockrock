@@ -1,11 +1,18 @@
 // 音声作成画面で共有する型と小物
 
+// 参照音声。ハッシュとサイズは Go 側で保存時に補う（リネーム・移動の追跡用）
+export interface RefWav {
+  path: string
+  hash: string
+  size: number
+}
+
 export interface Person {
   id: string
   name: string
   caption: string
   seed: string
-  refWavs: string[]
+  refWavs: RefWav[]
   created: string
   updated: string
 }

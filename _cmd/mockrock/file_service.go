@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sync"
 
@@ -36,6 +37,9 @@ type FileService struct {
 
 	//listFileへのアクセス保護（UIスレッドと文字起こしgoroutineの競合対策）
 	dataMu sync.Mutex
+
+	// onRenamed は Rename Files の結果（旧パス → 新パス）を受け取る（人物の参照音声の追随用）
+	onRenamed func(map[string]string)
 }
 
 func NewFileService(port int, secret string, mu *sync.RWMutex, allowed map[string]struct{}) *FileService {
@@ -99,18 +103,60 @@ func (s *FileService) Refresh() (*RefreshResult, error) {
 
 // RenameFiles は文字起こしテキストを元に全ファイルを「00001_テキスト.拡張子」形式へ一括リネームする
 func (s *FileService) RenameFiles() ([]FileInfo, error) {
+	renames := map[string]string{}
+	infos, err := s.renameFiles(renames)
+
+	//途中で失敗してもリネーム済みの分は反映する
+	if len(renames) > 0 && s.onRenamed != nil {
+		s.onRenamed(renames)
+	}
+	return infos, err
+}
+
+func (s *FileService) renameFiles(renames map[string]string) ([]FileInfo, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return nil, fmt.Errorf("no directory opened")
 	}
 
-	if err := s.listFile.Rename(); err != nil {
+	dir := s.listFile.Dir()
+	before := make(map[*audio.Transcription]string, len(s.listFile.Lines))
+	for _, l := range s.listFile.Lines {
+		before[l] = l.FileName
+	}
+
+	err := s.listFile.Rename()
+
+	for _, l := range s.listFile.Lines {
+		if old := before[l]; old != "" && old != l.FileName {
+			renames[filepath.Join(dir, old)] = filepath.Join(dir, l.FileName)
+		}
+	}
+	if err != nil {
 		return nil, fmt.Errorf("rename: %w", err)
 	}
 
 	s.registerAllowed()
 	return s.toFileInfos(), nil
+}
+
+// pathByHash は開いている一覧からハッシュが一致するファイルのパスを返す
+func (s *FileService) pathByHash(hash string) string {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return ""
+	}
+	for _, l := range s.listFile.Lines {
+		if l.Hash == hash {
+			p := filepath.Join(s.listFile.Dir(), l.FileName)
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+	}
+	return ""
 }
 
 // registerAllowed は現在の一覧を配信許可リストへ登録する（dataMu保持中に呼ぶこと）

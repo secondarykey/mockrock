@@ -105,7 +105,10 @@ export default function VoiceView() {
       }, ...prev])
       setTimeout(() => latestAudioRef.current?.play(), 100)
     })
-    return () => { off() }
+    // 参照音声のパスが Rename Files や生成時の引き当てで更新されたとき
+    const offPersons = Events.On('persons-changed', () => { loadPersons() })
+
+    return () => { off(); offPersons() }
   }, [])
 
   useEffect(() => {
