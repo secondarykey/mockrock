@@ -834,3 +834,196 @@ audio {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+.voice-ref-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.voice-small-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.voice-small-btn:disabled:hover {
+  background: #0f3460;
+}
+
+/* Reference audio picker */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal {
+  background: #1a1a2e;
+  border: 1px solid #533483;
+  border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.ref-picker {
+  width: min(760px, 90vw);
+  height: min(600px, 85vh);
+  display: flex;
+  flex-direction: column;
+}
+
+.ref-picker-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 16px 8px;
+}
+
+.ref-picker-header h3 {
+  font-size: 13px;
+  color: #888;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ref-picker-dir {
+  font-size: 11px;
+  color: #666;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ref-picker-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 8px;
+}
+
+.ref-picker-filter input[type="text"],
+.ref-picker-filter input:not([type]) {
+  flex: 1;
+  padding: 4px 8px;
+  background: #0a0a1a;
+  color: #e0e0e0;
+  border: 1px solid #333;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.ref-picker-filter label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #e0b34c;
+  cursor: pointer;
+}
+
+.ref-picker-list {
+  flex: 1;
+  overflow-y: auto;
+  border-top: 1px solid #0f3460;
+  border-bottom: 1px solid #0f3460;
+}
+
+.ref-picker-list table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ref-picker-list tr {
+  cursor: pointer;
+  border-bottom: 1px solid #16213e;
+}
+
+.ref-picker-list tr:hover {
+  background: #16213e;
+}
+
+.ref-picker-list tr.selected {
+  background: #2a1f4e;
+}
+
+.ref-picker-list td {
+  padding: 4px 6px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.ref-picker-check,
+.ref-picker-play,
+.ref-picker-fav {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.ref-picker-check input {
+  pointer-events: none;
+}
+
+.ref-picker-play button {
+  width: 24px;
+  height: 22px;
+  background: #0f3460;
+  color: #e0e0e0;
+  border: 1px solid #333;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.ref-picker-fav {
+  color: #e0b34c;
+}
+
+.ref-picker-text {
+  color: #ddd;
+}
+
+.ref-picker-name {
+  font-size: 10px;
+  color: #666;
+}
+
+.ref-picker-dur {
+  width: 1%;
+  white-space: nowrap;
+  color: #888;
+  text-align: right;
+}
+
+.ref-picker-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.ref-picker-footer span {
+  flex: 1;
+  font-size: 12px;
+  color: #888;
+}
+
+.ref-picker-footer button {
+  padding: 6px 18px;
+  background: #0f3460;
+  color: #e0e0e0;
+  border: 1px solid #533483;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.ref-picker-footer button.primary {
+  background: #533483;
+}
+
+.ref-picker-footer button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

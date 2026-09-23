@@ -232,6 +232,23 @@ func (s *FileService) FillDurations() []FileInfo {
 	return s.toFileInfos()
 }
 
+// FilePaths は一覧のインデックスをフルパスに変換する（音声作成の参照音声の指定用）
+func (s *FileService) FilePaths(indexes []int) ([]string, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return nil, fmt.Errorf("no directory opened")
+	}
+	paths := make([]string, 0, len(indexes))
+	for _, i := range indexes {
+		if i < 0 || i >= len(s.listFile.Lines) {
+			return nil, fmt.Errorf("index out of range")
+		}
+		paths = append(paths, filepath.Join(s.listFile.Dir(), s.listFile.Lines[i].FileName))
+	}
+	return paths, nil
+}
+
 func (s *FileService) GetDir() string {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()

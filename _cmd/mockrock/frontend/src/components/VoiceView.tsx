@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, forwardRef } from 'react'
 import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
+import * as FileService from '@bindings/fileservice.js'
+import RefPicker from './RefPicker'
 
 interface Person {
   id: string
@@ -86,6 +88,8 @@ export default function VoiceView() {
   const [status, setStatus] = useState('')
   const [history, setHistory] = useState<Generated[]>([])
   const [volume, setVolume] = useState(loadVolume)
+  const [listDir, setListDir] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   const pendingRef = useRef<{ text: string, personId: string, personName: string } | null>(null)
   const latestAudioRef = useRef<HTMLAudioElement>(null)
@@ -103,6 +107,7 @@ export default function VoiceView() {
       setLoaded(true)
     })
     VoiceService.IsRunning().then(r => setRunning(r))
+    FileService.GetDir().then(d => setListDir(d as string))
     loadPersons().then(list => {
       if (list.length > 0) selectPerson(list[0])
     })
@@ -194,13 +199,23 @@ export default function VoiceView() {
     }
   }
 
-  const handleAddRef = async () => {
+  const addRefs = (paths: string[]) => {
+    const added = paths.filter(p => !draft.refWavs.includes(p))
+    if (added.length > 0) updateDraft({ refWavs: [...draft.refWavs, ...added] })
+  }
+
+  const handleImportRef = async () => {
     try {
       const paths = (await VoiceService.SelectRefWavs()) as string[] | null
-      if (paths && paths.length > 0) updateDraft({ refWavs: [...draft.refWavs, ...paths] })
+      if (paths) addRefs(paths)
     } catch (e) {
       console.error(e)
     }
+  }
+
+  const handlePickRef = (paths: string[]) => {
+    setPickerOpen(false)
+    addRefs(paths)
   }
 
   const handleRemoveRef = (i: number) => {
@@ -250,6 +265,9 @@ export default function VoiceView() {
 
   return (
     <div className="main-content voice-view">
+      {pickerOpen && (
+        <RefPicker volume={volume} onSelect={handlePickRef} onClose={() => setPickerOpen(false)} />
+      )}
       <div className="voice-persons">
         <div className="voice-person-list">
           <div className="voice-section-header">
@@ -299,7 +317,10 @@ export default function VoiceView() {
                 </li>
               ))}
             </ul>
-            <button className="voice-small-btn" onClick={handleAddRef}>Add...</button>
+            <div className="voice-ref-actions">
+              <button className="voice-small-btn" onClick={() => setPickerOpen(true)} disabled={!listDir}>Select...</button>
+              <button className="voice-small-btn" onClick={handleImportRef}>Import...</button>
+            </div>
           </div>
 
           <div className="voice-editor-actions">
