@@ -137,6 +137,16 @@ export default function VoiceView() {
     }
   }
 
+  // カードを消し、音声ファイルはごみ箱へ移す
+  const handleDelete = async (g: Generated) => {
+    try {
+      await VoiceService.DeleteVoice(g.path)
+      setHistory(prev => prev.filter(h => h.path !== g.path))
+    } catch (e) {
+      setStatus('Error: ' + errorText(e))
+    }
+  }
+
   const canGenerate = !!person && !!text.trim() && !running
 
   const handleGenerate = async () => {
@@ -248,6 +258,7 @@ export default function VoiceView() {
             <div className="voice-history-head">
               <span className="voice-person-name">{g.personName}</span>
               <span className="voice-history-file" title={g.path}>{baseName(g.path)}</span>
+              <button className="voice-history-delete" onClick={() => handleDelete(g)} title="Delete">×</button>
             </div>
             <div className="voice-history-text">{g.text}</div>
             {g.caption && <div className="voice-history-caption">{g.caption}</div>}

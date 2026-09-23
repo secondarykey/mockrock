@@ -1401,3 +1401,32 @@ audio {
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+.voice-history-head {
+  align-items: center;
+}
+
+.voice-history-head .voice-history-file {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.voice-history-delete {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: -4px -4px -4px 0;
+  background: none;
+  color: #777;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.voice-history-delete:hover {
+  background: #83341e;
+  color: #eee;
+}

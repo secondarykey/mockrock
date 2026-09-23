@@ -63,6 +63,8 @@ type VoiceService struct {
 	mu     sync.Mutex
 	config VoiceConfig
 	cancel context.CancelFunc
+	// generated はこのセッションで作成した音声（削除を許すのはこれだけ）
+	generated map[string]struct{}
 
 	running atomic.Bool
 }
@@ -83,6 +85,7 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 		store:      store,
 		server:     tts.NewServer(),
 		configPath: filepath.Join(base, "voice.json"),
+		generated:  map[string]struct{}{},
 		config: VoiceConfig{
 			Host:      tts.DefaultHost,
 			Port:      tts.DefaultPort,
@@ -270,6 +273,9 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 			var path string
 			path, err = writeVoice(cfg.OutDir, person.Name, req.Text, res.WAV)
 			if err == nil {
+				s.mu.Lock()
+				s.generated[path] = struct{}{}
+				s.mu.Unlock()
 				app.Event.Emit("voice-complete", map[string]any{
 					"result": VoiceResult{
 						Path:     path,
@@ -289,6 +295,25 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 		})
 	}()
 
+	return nil
+}
+
+// DeleteVoice は作成した音声をごみ箱へ移す（このセッションで作成したものに限る）
+func (s *VoiceService) DeleteVoice(path string) error {
+	s.mu.Lock()
+	_, ok := s.generated[path]
+	s.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("not a generated voice: %s", filepath.Base(path))
+	}
+	if err := moveToTrash(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
+			return err
+		}
+	}
+	s.mu.Lock()
+	delete(s.generated, path)
+	s.mu.Unlock()
 	return nil
 }
 
