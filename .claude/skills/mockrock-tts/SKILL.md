@@ -43,7 +43,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 |------|------|
 | `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
-| `tts/gpu*.go` | `GPUMonitor`（サーバの VRAM がメインメモリへ追い出されたかを判定。Windows のみ） |
+| `tts/gpu*.go` | `GPUSpilled`（サーバのメモリがメインメモリへあふれているかを判定。Windows のみ） |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（voice.json）、人物 CRUD、生成、削除、サーバ操作 |
@@ -76,7 +76,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | イベント | 発生元 | 内容 |
 |----------|--------|------|
 | `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,gpuLow,elapsedMs}}` または `{error}` |
-| `voice-gpu-low` | 生成中にサーバの VRAM が追い出されている（1 回の生成で最大 1 回） | なし |
+| `voice-gpu-low` | 生成中にサーバのメモリがメインメモリへあふれている（1 回の生成で最大 1 回） | なし |
 | `voice-server-log` | サーバ出力1行 | 文字列 |
 | `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |
 | `persons-changed` | 参照音声のパス更新 | なし（フロントは `ListPersons` し直す） |
@@ -99,10 +99,10 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   （`_clear_runtime_cache` でモデルを破棄 → 次の生成で読み直し）で戻る。実測: 19.5 秒 → 読み直し 8.8 秒 → 2.5 秒。
   VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。
   サーバのプロセスの共有メモリは、全部 VRAM に載っていれば約 80MB、あふれていると 1.2〜2.3GB だった
-- **追い出しの判定**: 設定のポートで待ち受けているプロセス（`GetExtendedTcpTable`）の
-  `\GPU Process Memory(pid_*)\Dedicated Usage`（PDH）を 5 秒ごと（生成中は 2 秒ごと）に読み、
-  最大値から 128MB 以上減っていたら追い出されたとみなす（PyTorch は確保した VRAM を手放さないため）。
-  external のサーバにも効く。最初に見たときに既にあふれていると（ゲーム中にサーバを起動した等）気づけない
+- **あふれの判定**: 生成中 2 秒ごとに、設定のポートで待ち受けているプロセス（`GetExtendedTcpTable`）の
+  `\GPU Process Memory(pid_*)\Shared Usage`（PDH）を読み、256MB 以上ならあふれているとみなす。
+  比べる相手を持たない（過去の最大値などを覚える方式は、覚えた値自体があふれた状態のことがあり不可）。
+  モデルの読み込み中も共有メモリは増えない（約 80MB のまま）ことを確認済み。external のサーバにも効く
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
 ## 詳細

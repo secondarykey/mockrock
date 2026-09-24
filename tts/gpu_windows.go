@@ -62,9 +62,9 @@ func listenerPID(port int) (uint32, bool) {
 	return 0, false
 }
 
-// dedicatedUsage はプロセスが使っている GPU の専用メモリ（バイト）を返す。
-// パフォーマンスカウンタ \GPU Process Memory(pid_<PID>_luid_*)\Dedicated Usage の合計。
-func dedicatedUsage(pid uint32) (uint64, bool) {
+// sharedUsage はプロセスが使っている GPU の共有メモリ（メインメモリ側、バイト）を返す。
+// パフォーマンスカウンタ \GPU Process Memory(pid_<PID>_luid_*)\Shared Usage の合計。
+func sharedUsage(pid uint32) (uint64, bool) {
 
 	var query windows.Handle
 	if r, _, _ := procPdhOpenQueryW.Call(0, 0, uintptr(unsafe.Pointer(&query))); r != 0 {
@@ -72,7 +72,7 @@ func dedicatedUsage(pid uint32) (uint64, bool) {
 	}
 	defer procPdhCloseQuery.Call(uintptr(query))
 
-	path, _ := windows.UTF16PtrFromString(`\GPU Process Memory(*)\Dedicated Usage`)
+	path, _ := windows.UTF16PtrFromString(`\GPU Process Memory(*)\Shared Usage`)
 	var counter windows.Handle
 	if r, _, _ := procPdhAddEnglishCounterW.Call(uintptr(query), uintptr(unsafe.Pointer(path)), 0,
 		uintptr(unsafe.Pointer(&counter))); r != 0 {

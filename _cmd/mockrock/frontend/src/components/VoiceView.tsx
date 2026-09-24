@@ -9,7 +9,7 @@ import ServerDialog from './ServerDialog'
 import { useServer, SERVER_STATE_LABELS } from './useServer'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
-const GPU_LOW_MESSAGE = 'Part of the model was moved out of GPU memory by another app. Generation may be slower than usual.'
+const GPU_LOW_MESSAGE = 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Close other GPU apps, then Reload model.'
 
 interface Generated {
   path: string
@@ -19,7 +19,7 @@ interface Generated {
   text: string
   personId: string
   personName: string
-  // gpuLow は生成中に GPU メモリがほぼ埋まっていた（遅かった可能性がある）
+  // gpuLow は生成中にサーバのメモリがメインメモリへあふれていた（遅かった可能性がある）
   gpuLow?: boolean
   elapsedMs: number
   // listed は一覧へ追加したときのファイル名

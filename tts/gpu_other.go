@@ -6,4 +6,4 @@ package tts
 
 func listenerPID(port int) (uint32, bool) { return 0, false }
 
-func dedicatedUsage(pid uint32) (uint64, bool) { return 0, false }
+func sharedUsage(pid uint32) (uint64, bool) { return 0, false }
