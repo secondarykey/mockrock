@@ -364,12 +364,12 @@ const gpuWatchInterval = 2 * time.Second
 // voice-gpu-low を1回だけ通知する。戻り値は結果に載せるためのフラグ。
 func (s *VoiceService) watchGPU(ctx context.Context) *atomic.Bool {
 	low := &atomic.Bool{}
-	port := s.GetConfig().Port
+	w := &tts.SpillWatch{Port: s.GetConfig().Port}
 	go func() {
 		t := time.NewTicker(gpuWatchInterval)
 		defer t.Stop()
 		for {
-			if tts.GPUSpilled(port) && ctx.Err() == nil {
+			if w.Check() && ctx.Err() == nil {
 				low.Store(true)
 				application.Get().Event.Emit("voice-gpu-low", nil)
 				return

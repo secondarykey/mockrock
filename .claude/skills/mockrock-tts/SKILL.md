@@ -43,7 +43,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 |------|------|
 | `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
-| `tts/gpu*.go` | `GPUSpilled`（サーバのメモリがメインメモリへあふれているかを判定。Windows のみ） |
+| `tts/gpu*.go` | `SpillWatch`（生成中にサーバのメモリがメインメモリへあふれているかを判定。Windows のみ） |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（voice.json）、人物 CRUD、生成、削除、サーバ操作 |
@@ -104,7 +104,9 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   22% 以上なら普段よりあふれているとみなす。実測: 普段 16〜19%（約 20 秒）、ゲーム中 24〜35%（36〜90 秒）。
   合計は参照音声などで変わるので絶対量ではなく割合で見る（参照なしの短い台詞だと共有は約 80MB まで減る）。
   比べる相手を持たない（過去の最大値などを覚える方式は、覚えた値自体があふれた状態のことがあり不可）。
-  モデルの読み込み中に共有メモリは増えない。external のサーバにも効く
+  モデルが無いとき（Reload model 直後。専用 約 200MB に対し共有 約 80MB で約 30%）と読み込み中は
+  割合が大きく出るので、専用＋共有が 1GB 未満のときと、専用メモリが前回（2 秒前）から 64MB 超
+  変わったときは判定しない（`SpillWatch` は生成ごとに作り直す）。external のサーバにも効く
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
 ## 詳細
