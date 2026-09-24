@@ -69,7 +69,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 ## Go ↔ フロントの契約
 
 - `VoiceService` の公開メソッド: `GetConfig` `SetConfig` `CheckServer` `ListPersons` `SavePerson`
-  `DeletePerson` `Generate` `StopGenerate` `IsRunning` `DeleteVoice` `StartServer` `StopServer`
+  `DeletePerson` `Generate` `StopGenerate` `IsRunning` `DeleteVoice` `ReloadModel` `StartServer` `StopServer`
   `SyncServer` `GetServerStatus` `GetServerLog` `Select*`（ダイアログ）
 - イベント
 
@@ -93,13 +93,16 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
 - **人物のパスが古くならない**: Rename Files の対応表で置換し、外部でのリネーム・移動は生成時にハッシュで探し直す
 - **GPU が足りないときは CPU に落ちない**: `cuda` 指定で CUDA が無ければ Irodori-TTS がエラーを返す。
   遅くなるのは、他のアプリ（軽いゲームでも）が VRAM を使い、NVIDIA ドライバがサーバの分を
-  メインメモリへ移したとき（Sysmem Fallback。エラーにならず、実測で 17 秒 → 36〜80 秒）。
-  VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。サーバのプロセスの
-  共有メモリも普段から 1.2GB ほどあるので絶対量では判定できない
+  メインメモリに置いたとき（Sysmem Fallback。エラーにならず、実測で 17 秒 → 36〜90 秒）。
+  サーバ起動後にゲームを始めても、ゲーム中にサーバを起動しても起きる。**他のアプリを終了しても戻らない**
+  （PyTorch が確保したメモリを持ち続けるため）。サーバの再起動か、ツールバーの **Reload model**
+  （`_clear_runtime_cache` でモデルを破棄 → 次の生成で読み直し）で戻る。実測: 19.5 秒 → 読み直し 8.8 秒 → 2.5 秒。
+  VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。
+  サーバのプロセスの共有メモリは、全部 VRAM に載っていれば約 80MB、あふれていると 1.2〜2.3GB だった
 - **追い出しの判定**: 設定のポートで待ち受けているプロセス（`GetExtendedTcpTable`）の
   `\GPU Process Memory(pid_*)\Dedicated Usage`（PDH）を 5 秒ごと（生成中は 2 秒ごと）に読み、
   最大値から 128MB 以上減っていたら追い出されたとみなす（PyTorch は確保した VRAM を手放さないため）。
-  external のサーバにも効く。mockrock 起動時点で既に追い出されていると気づけない
+  external のサーバにも効く。最初に見たときに既にあふれていると（ゲーム中にサーバを起動した等）気づけない
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
 ## 詳細

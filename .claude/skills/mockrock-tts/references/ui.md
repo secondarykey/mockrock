@@ -12,7 +12,8 @@ App.tsx
  └─ voiceMode ? <VoiceView/> : 一覧画面
 
 VoiceView.tsx
- ├─ createPortal → #voice-toolbar: 人物 <select>、Persons...、サーバ状態（押すと ServerDialog）、Start/Stop
+ ├─ createPortal → #voice-toolbar: 人物 <select>、Persons...、サーバ状態（押すと ServerDialog）、
+ │    Reload model（サーバに到達できるときだけ。モデルを破棄して次の生成で読み直す）、Start/Stop
  ├─ 左 .voice-compose: 選択中の人物、Text（大）、Caption、Seconds、Generate（Ctrl+Enter）
  ├─ 右 .voice-history: 生成結果カード（再生・seed・生成時間・GPU 注意・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
