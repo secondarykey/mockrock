@@ -62,26 +62,41 @@ func listenerPID(port int) (uint32, bool) {
 	return 0, false
 }
 
-// sharedUsage はプロセスが使っている GPU の共有メモリ（メインメモリ側、バイト）を返す。
-// パフォーマンスカウンタ \GPU Process Memory(pid_<PID>_luid_*)\Shared Usage の合計。
-func sharedUsage(pid uint32) (uint64, bool) {
+// processGPUMemory はプロセスが使っている GPU の専用メモリ（VRAM）と共有メモリ（メインメモリ側）を
+// バイトで返す。パフォーマンスカウンタ \GPU Process Memory(pid_<PID>_luid_*)\{Dedicated,Shared} Usage の合計。
+func processGPUMemory(pid uint32) (dedicated, shared uint64, ok bool) {
 
 	var query windows.Handle
 	if r, _, _ := procPdhOpenQueryW.Call(0, 0, uintptr(unsafe.Pointer(&query))); r != 0 {
-		return 0, false
+		return 0, 0, false
 	}
 	defer procPdhCloseQuery.Call(uintptr(query))
 
-	path, _ := windows.UTF16PtrFromString(`\GPU Process Memory(*)\Shared Usage`)
-	var counter windows.Handle
-	if r, _, _ := procPdhAddEnglishCounterW.Call(uintptr(query), uintptr(unsafe.Pointer(path)), 0,
-		uintptr(unsafe.Pointer(&counter))); r != 0 {
-		return 0, false
+	var counters [2]windows.Handle
+	for i, name := range []string{`\GPU Process Memory(*)\Dedicated Usage`, `\GPU Process Memory(*)\Shared Usage`} {
+		path, _ := windows.UTF16PtrFromString(name)
+		if r, _, _ := procPdhAddEnglishCounterW.Call(uintptr(query), uintptr(unsafe.Pointer(path)), 0,
+			uintptr(unsafe.Pointer(&counters[i]))); r != 0 {
+			return 0, 0, false
+		}
 	}
 	// 生の値のカウンタなので 1 回の収集で読める
 	if r, _, _ := procPdhCollectQueryData.Call(uintptr(query)); r != 0 {
-		return 0, false
+		return 0, 0, false
 	}
+
+	prefix := fmt.Sprintf("pid_%d_", pid)
+	if dedicated, ok = sumCounter(counters[0], prefix); !ok {
+		return 0, 0, false
+	}
+	if shared, ok = sumCounter(counters[1], prefix); !ok {
+		return 0, 0, false
+	}
+	return dedicated, shared, true
+}
+
+// sumCounter はカウンタのインスタンスのうち、名前が prefix で始まるものの値を合計する
+func sumCounter(counter windows.Handle, prefix string) (uint64, bool) {
 
 	var size, count uint32
 	r, _, _ := procPdhGetFormattedCounterArray.Call(uintptr(counter), pdhFmtLarge,
@@ -103,7 +118,6 @@ func sharedUsage(pid uint32) (uint64, bool) {
 		_       uint32
 		Value   int64
 	}
-	prefix := fmt.Sprintf("pid_%d_", pid)
 	var total uint64
 	found := false
 	for _, it := range unsafe.Slice((*item)(unsafe.Pointer(&buf[0])), count) {
