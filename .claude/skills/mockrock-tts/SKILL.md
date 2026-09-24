@@ -75,7 +75,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 | イベント | 発生元 | 内容 |
 |----------|--------|------|
-| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,gpuLow}}` または `{error}` |
+| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,gpuLow,elapsedMs}}` または `{error}` |
 | `voice-gpu-low` | 生成中に VRAM がほぼ満杯（1 回の生成で最大 1 回） | なし |
 | `voice-server-log` | サーバ出力1行 | 文字列 |
 | `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |

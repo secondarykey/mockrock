@@ -53,6 +53,8 @@ type VoiceResult struct {
 	Caption  string `json:"caption"`
 	// GPULow は生成中に GPU メモリがほぼ埋まっていた（通常より遅かった可能性がある）
 	GPULow bool `json:"gpuLow"`
+	// ElapsedMs は生成にかかった時間（参照音声のアップロードから WAV の取得まで）
+	ElapsedMs int64 `json:"elapsedMs"`
 }
 
 // VoiceService は Irodori-TTS で人物ごとの音声を作成する
@@ -310,7 +312,9 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 		}()
 
 		gpuLow := s.watchGPU(ctx)
+		start := time.Now()
 		res, err := tts.NewClient(serverURL).Generate(ctx, treq)
+		elapsed := time.Since(start)
 		if err == nil {
 			var path string
 			path, err = writeVoice(cfg.OutDir, person.Name, req.Text, res.WAV)
@@ -320,11 +324,12 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 				s.mu.Unlock()
 				app.Event.Emit("voice-complete", map[string]any{
 					"result": VoiceResult{
-						Path:     path,
-						URL:      s.fileSvc.mediaURL(path),
-						SeedUsed: res.SeedUsed,
-						Caption:  treq.Caption,
-						GPULow:   gpuLow.Load(),
+						Path:      path,
+						URL:       s.fileSvc.mediaURL(path),
+						SeedUsed:  res.SeedUsed,
+						Caption:   treq.Caption,
+						GPULow:    gpuLow.Load(),
+						ElapsedMs: elapsed.Milliseconds(),
 					},
 				})
 				return

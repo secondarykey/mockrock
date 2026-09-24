@@ -1443,6 +1443,10 @@ audio {
   white-space: nowrap;
 }
 
+.voice-history-elapsed {
+  flex-shrink: 0;
+}
+
 .voice-gpu-low {
   margin-top: 6px;
   color: #d9b35c;

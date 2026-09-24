@@ -14,7 +14,7 @@ App.tsx
 VoiceView.tsx
  ├─ createPortal → #voice-toolbar: 人物 <select>、Persons...、サーバ状態（押すと ServerDialog）、Start/Stop
  ├─ 左 .voice-compose: 選択中の人物、Text（大）、Caption、Seconds、Generate（Ctrl+Enter）
- ├─ 右 .voice-history: 生成結果カード（再生・Keep seed・Add to list・×）
+ ├─ 右 .voice-history: 生成結果カード（再生・seed・生成時間・GPU 注意・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）
  └─ ServerDialog: Host / Port / Irodori-TTS / uv / Extra、Start/Stop/Sync、Output、ログ

@@ -21,6 +21,7 @@ interface Generated {
   personName: string
   // gpuLow は生成中に GPU メモリがほぼ埋まっていた（遅かった可能性がある）
   gpuLow?: boolean
+  elapsedMs: number
   // listed は一覧へ追加したときのファイル名
   listed?: string
 }
@@ -295,6 +296,7 @@ export default function VoiceView() {
             <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url} />
             <div className="voice-history-foot">
               <span className="voice-history-seed">seed {g.seedUsed}</span>
+              <span className="voice-history-elapsed" title="Generation time">{(g.elapsedMs / 1000).toFixed(1)} s</span>
               {g.gpuLow && <span className="voice-history-gpu-low" title={GPU_LOW_MESSAGE}>GPU memory low</span>}
               {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (
                 <button className="voice-small-btn" onClick={() => handleKeepSeed(g)}>Keep seed</button>
