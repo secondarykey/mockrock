@@ -43,6 +43,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 |------|------|
 | `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
+| `tts/gpu.go` | `GPUMemoryLow`（nvidia-smi で VRAM がほぼ満杯か調べる） |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（voice.json）、人物 CRUD、生成、削除、サーバ操作 |
@@ -74,7 +75,8 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 | イベント | 発生元 | 内容 |
 |----------|--------|------|
-| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption}}` または `{error}` |
+| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,gpuLow}}` または `{error}` |
+| `voice-gpu-low` | 生成中に VRAM がほぼ満杯（1 回の生成で最大 1 回） | なし |
 | `voice-server-log` | サーバ出力1行 | 文字列 |
 | `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |
 | `persons-changed` | 参照音声のパス更新 | なし（フロントは `ListPersons` し直す） |
@@ -89,6 +91,10 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
 - **サーバを孤児にしない**: uv → python → python と子孫ができる。uv の PID だけ殺すと残るので Job Object（`KILL_ON_JOB_CLOSE`）でまとめて扱い、mockrock 終了時（`ServiceShutdown`）・異常終了時も消える
 - **ポート衝突を避ける**: 既に応答するサーバがあれば Start しない（external として使う）
 - **人物のパスが古くならない**: Rename Files の対応表で置換し、外部でのリネーム・移動は生成時にハッシュで探し直す
+- **GPU が足りないときは CPU に落ちない**: `cuda` 指定で CUDA が無ければ Irodori-TTS がエラーを返す。
+  遅くなるのは VRAM があふれて NVIDIA ドライバがメインメモリで補うとき（Windows の Sysmem Fallback。
+  エラーにならず何倍も遅い）。生成中は 2 秒ごとに `nvidia-smi` を見て、使用率 95% 以上なら
+  生成中の表示と結果カードに注意を出す（実際に遅いかは測らない。nvidia-smi が無ければ何もしない）
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
 ## 詳細

@@ -9,6 +9,8 @@ import ServerDialog from './ServerDialog'
 import { useServer, SERVER_STATE_LABELS } from './useServer'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
+const GPU_LOW_MESSAGE = 'GPU memory is nearly full. Generation may be slower than usual.'
+
 interface Generated {
   path: string
   url: string
@@ -17,6 +19,8 @@ interface Generated {
   text: string
   personId: string
   personName: string
+  // gpuLow は生成中に GPU メモリがほぼ埋まっていた（遅かった可能性がある）
+  gpuLow?: boolean
   // listed は一覧へ追加したときのファイル名
   listed?: string
 }
@@ -53,6 +57,7 @@ export default function VoiceView() {
   const [seconds, setSeconds] = useState('')
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
+  const [gpuLow, setGpuLow] = useState(false)
   const [history, setHistory] = useState<Generated[]>([])
   const [listDir, setListDir] = useState('')
 
@@ -90,6 +95,7 @@ export default function VoiceView() {
     const off = Events.On('voice-complete', (event: any) => {
       const d = event.data
       setRunning(false)
+      setGpuLow(false)
       if (d.error) {
         setStatus('Error: ' + d.error)
         return
@@ -108,7 +114,9 @@ export default function VoiceView() {
     // 参照音声のパスが Rename Files や生成時の引き当てで更新されたとき
     const offPersons = Events.On('persons-changed', () => { loadPersons() })
 
-    return () => { off(); offPersons() }
+    const offGpu = Events.On('voice-gpu-low', () => setGpuLow(true))
+
+    return () => { off(); offPersons(); offGpu() }
   }, [])
 
   useEffect(() => {
@@ -172,6 +180,7 @@ export default function VoiceView() {
     try {
       pendingRef.current = { text, personId: person.id, personName: person.name }
       setRunning(true)
+      setGpuLow(false)
       setStatus('')
       await VoiceService.Generate({ personId: person.id, text, caption, seconds } as any)
     } catch (e) {
@@ -262,7 +271,10 @@ export default function VoiceView() {
         {(running || status) && (
           <div className="voice-status">
             {running ? (
-              <div className="progress-bar-container"><div className="progress-bar-fill indeterminate" /></div>
+              <>
+                <div className="progress-bar-container"><div className="progress-bar-fill indeterminate" /></div>
+                {gpuLow && <div className="voice-gpu-low">{GPU_LOW_MESSAGE}</div>}
+              </>
             ) : (
               <span>{status}</span>
             )}
@@ -283,6 +295,7 @@ export default function VoiceView() {
             <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url} />
             <div className="voice-history-foot">
               <span className="voice-history-seed">seed {g.seedUsed}</span>
+              {g.gpuLow && <span className="voice-history-gpu-low" title={GPU_LOW_MESSAGE}>GPU memory low</span>}
               {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (
                 <button className="voice-small-btn" onClick={() => handleKeepSeed(g)}>Keep seed</button>
               )}

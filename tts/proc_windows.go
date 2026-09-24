@@ -35,11 +35,7 @@ func startProcess(cmd *exec.Cmd) (*process, error) {
 		return nil, err
 	}
 
-	// GUI アプリから起動するのでコンソールウィンドウを出さない
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		HideWindow:    true,
-		CreationFlags: windows.CREATE_NO_WINDOW,
-	}
+	hideConsole(cmd)
 	if err := cmd.Start(); err != nil {
 		windows.CloseHandle(job)
 		return nil, err
@@ -56,6 +52,14 @@ func startProcess(cmd *exec.Cmd) (*process, error) {
 		return nil, err
 	}
 	return &process{cmd: cmd, job: job}, nil
+}
+
+// hideConsole は GUI アプリから起動するのでコンソールウィンドウを出さない
+func hideConsole(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: windows.CREATE_NO_WINDOW,
+	}
 }
 
 func (p *process) kill() error {

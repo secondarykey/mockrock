@@ -51,6 +51,8 @@ type VoiceResult struct {
 	URL      string `json:"url"`
 	SeedUsed string `json:"seedUsed"`
 	Caption  string `json:"caption"`
+	// GPULow は生成中に GPU メモリがほぼ埋まっていた（通常より遅かった可能性がある）
+	GPULow bool `json:"gpuLow"`
 }
 
 // VoiceService は Irodori-TTS で人物ごとの音声を作成する
@@ -307,6 +309,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 			cancel()
 		}()
 
+		gpuLow := s.watchGPU(ctx)
 		res, err := tts.NewClient(serverURL).Generate(ctx, treq)
 		if err == nil {
 			var path string
@@ -321,6 +324,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 						URL:      s.fileSvc.mediaURL(path),
 						SeedUsed: res.SeedUsed,
 						Caption:  treq.Caption,
+						GPULow:   gpuLow.Load(),
 					},
 				})
 				return
@@ -335,6 +339,32 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	}()
 
 	return nil
+}
+
+// gpuWatchInterval は生成中に GPU メモリを調べる間隔
+const gpuWatchInterval = 2 * time.Second
+
+// watchGPU は ctx が終わるまで GPU メモリを定期的に調べ、ほぼ埋まっていたら
+// voice-gpu-low を1回だけ通知する。戻り値は結果に載せるためのフラグ。
+func (s *VoiceService) watchGPU(ctx context.Context) *atomic.Bool {
+	low := &atomic.Bool{}
+	go func() {
+		t := time.NewTicker(gpuWatchInterval)
+		defer t.Stop()
+		for {
+			if tts.GPUMemoryLow(ctx) && ctx.Err() == nil {
+				low.Store(true)
+				application.Get().Event.Emit("voice-gpu-low", nil)
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	return low
 }
 
 // DeleteVoice は作成した音声をごみ箱へ移す（このセッションで作成したものに限る）

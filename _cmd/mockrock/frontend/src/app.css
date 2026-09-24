@@ -1443,6 +1443,20 @@ audio {
   white-space: nowrap;
 }
 
+.voice-gpu-low {
+  margin-top: 6px;
+  color: #d9b35c;
+}
+
+.voice-history-gpu-low {
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: #3d3420;
+  color: #d9b35c;
+  font-size: 11px;
+  cursor: help;
+}
+
 .voice-history-listed {
   padding: 3px 10px;
   border-radius: 3px;
