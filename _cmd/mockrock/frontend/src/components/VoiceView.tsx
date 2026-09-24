@@ -9,7 +9,7 @@ import ServerDialog from './ServerDialog'
 import { useServer, SERVER_STATE_LABELS } from './useServer'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
-const GPU_LOW_MESSAGE = 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Close other GPU apps, then Reload model.'
+const GPU_LOW_MESSAGE = 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Reload model may make it faster.'
 
 interface Generated {
   path: string
