@@ -209,6 +209,17 @@ func (s *VoiceService) CheckServer() error {
 	return tts.NewClient(s.serverConfig().URL()).Ping(ctx)
 }
 
+// ReloadModel はサーバに読み込み済みのモデルを破棄させる。次の生成で読み込み直す。
+// VRAM が足りずに遅くなった状態から、他のアプリを終了した後に戻すためのもの
+func (s *VoiceService) ReloadModel() error {
+	if s.running.Load() {
+		return fmt.Errorf("generating")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return tts.NewClient(s.serverConfig().URL()).ClearRuntime(ctx)
+}
+
 func (s *VoiceService) ListPersons() []tts.Person {
 	return s.store.List()
 }

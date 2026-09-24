@@ -59,6 +59,7 @@ export default function VoiceView() {
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
   const [gpuLow, setGpuLow] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const [history, setHistory] = useState<Generated[]>([])
   const [listDir, setListDir] = useState('')
 
@@ -197,6 +198,17 @@ export default function VoiceView() {
     }
   }
 
+  const handleReload = async () => {
+    setReloading(true)
+    try {
+      await VoiceService.ReloadModel()
+    } catch (e) {
+      setStatus('Error: ' + errorText(e))
+    } finally {
+      setReloading(false)
+    }
+  }
+
   const serverBusy = server.state === 'starting' || server.state === 'syncing' || server.state === 'stopping'
 
   const toolbar = (
@@ -214,6 +226,12 @@ export default function VoiceView() {
       </button>
       {server.state === 'stopped' && (
         <button onClick={server.start} disabled={!config.serverDir}>Start</button>
+      )}
+      {server.reachable === 'ok' && (
+        <button onClick={handleReload} disabled={running || reloading}
+          title="Unload the model from the server. It is loaded again on the next generation, which recovers the speed after GPU memory ran short.">
+          {reloading ? 'Reloading...' : 'Reload model'}
+        </button>
       )}
       {(server.state === 'running' || serverBusy) && (
         <button onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>

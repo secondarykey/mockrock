@@ -191,6 +191,14 @@ func (c *Client) Ping(ctx context.Context) error {
 	return nil
 }
 
+// ClearRuntime は読み込み済みのモデルを破棄させる（次の生成で読み込み直される）。
+// VRAM が足りずにモデルの一部がメインメモリに置かれて遅くなったとき、VRAM が空いてから
+// 呼ぶと全部 VRAM に載せ直せる（サーバの再起動は要らない）。
+func (c *Client) ClearRuntime(ctx context.Context) error {
+	_, err := c.call(ctx, "_clear_runtime_cache", []any{})
+	return err
+}
+
 // call は Gradio の call API（POST でイベントIDを得て SSE で結果を待つ）を実行する
 func (c *Client) call(ctx context.Context, api string, data []any) (json.RawMessage, error) {
 
