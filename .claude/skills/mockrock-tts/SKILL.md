@@ -97,7 +97,7 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。サーバのプロセスの
   共有メモリも普段から 1.2GB ほどあるので絶対量では判定できない
 - **追い出しの判定**: 設定のポートで待ち受けているプロセス（`GetExtendedTcpTable`）の
-  `GPU Process Memory(pid_*)Dedicated Usage`（PDH）を 5 秒ごと（生成中は 2 秒ごと）に読み、
+  `\GPU Process Memory(pid_*)\Dedicated Usage`（PDH）を 5 秒ごと（生成中は 2 秒ごと）に読み、
   最大値から 128MB 以上減っていたら追い出されたとみなす（PyTorch は確保した VRAM を手放さないため）。
   external のサーバにも効く。mockrock 起動時点で既に追い出されていると気づけない
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
