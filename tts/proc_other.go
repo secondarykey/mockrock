@@ -20,9 +20,6 @@ func startProcess(cmd *exec.Cmd) (*process, error) {
 	return &process{cmd: cmd}, nil
 }
 
-// hideConsole は Windows 以外では何もしない
-func hideConsole(cmd *exec.Cmd) {}
-
 func (p *process) kill() error {
 	return syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
 }

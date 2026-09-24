@@ -9,7 +9,7 @@ import ServerDialog from './ServerDialog'
 import { useServer, SERVER_STATE_LABELS } from './useServer'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
-const GPU_LOW_MESSAGE = 'GPU memory is nearly full. Generation may be slower than usual.'
+const GPU_LOW_MESSAGE = 'Part of the model was moved out of GPU memory by another app. Generation may be slower than usual.'
 
 interface Generated {
   path: string

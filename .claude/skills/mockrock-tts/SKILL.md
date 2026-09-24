@@ -43,7 +43,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 |------|------|
 | `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
-| `tts/gpu.go` | `GPUMemoryLow`（nvidia-smi で VRAM がほぼ満杯か調べる） |
+| `tts/gpu*.go` | `GPUMonitor`（サーバの VRAM がメインメモリへ追い出されたかを判定。Windows のみ） |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（voice.json）、人物 CRUD、生成、削除、サーバ操作 |
@@ -76,7 +76,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | イベント | 発生元 | 内容 |
 |----------|--------|------|
 | `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,gpuLow,elapsedMs}}` または `{error}` |
-| `voice-gpu-low` | 生成中に VRAM がほぼ満杯（1 回の生成で最大 1 回） | なし |
+| `voice-gpu-low` | 生成中にサーバの VRAM が追い出されている（1 回の生成で最大 1 回） | なし |
 | `voice-server-log` | サーバ出力1行 | 文字列 |
 | `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |
 | `persons-changed` | 参照音声のパス更新 | なし（フロントは `ListPersons` し直す） |
@@ -92,9 +92,14 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
 - **ポート衝突を避ける**: 既に応答するサーバがあれば Start しない（external として使う）
 - **人物のパスが古くならない**: Rename Files の対応表で置換し、外部でのリネーム・移動は生成時にハッシュで探し直す
 - **GPU が足りないときは CPU に落ちない**: `cuda` 指定で CUDA が無ければ Irodori-TTS がエラーを返す。
-  遅くなるのは VRAM があふれて NVIDIA ドライバがメインメモリで補うとき（Windows の Sysmem Fallback。
-  エラーにならず何倍も遅い）。生成中は 2 秒ごとに `nvidia-smi` を見て、使用率 95% 以上なら
-  生成中の表示と結果カードに注意を出す（実際に遅いかは測らない。nvidia-smi が無ければ何もしない）
+  遅くなるのは、他のアプリ（軽いゲームでも）が VRAM を使い、NVIDIA ドライバがサーバの分を
+  メインメモリへ移したとき（Sysmem Fallback。エラーにならず、実測で 17 秒 → 36〜80 秒）。
+  VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。サーバのプロセスの
+  共有メモリも普段から 1.2GB ほどあるので絶対量では判定できない
+- **追い出しの判定**: 設定のポートで待ち受けているプロセス（`GetExtendedTcpTable`）の
+  `GPU Process Memory(pid_*)Dedicated Usage`（PDH）を 5 秒ごと（生成中は 2 秒ごと）に読み、
+  最大値から 128MB 以上減っていたら追い出されたとみなす（PyTorch は確保した VRAM を手放さないため）。
+  external のサーバにも効く。mockrock 起動時点で既に追い出されていると気づけない
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
 ## 詳細

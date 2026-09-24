@@ -71,6 +71,10 @@ type VoiceService struct {
 	generated map[string]struct{}
 
 	running atomic.Bool
+
+	// gpu はサーバの VRAM が追い出されていないかを見張る（最大値を覚えるため常に見る）
+	gpu  tts.GPUMonitor
+	done chan struct{}
 }
 
 func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
@@ -90,6 +94,7 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 		server:     tts.NewServer(),
 		configPath: filepath.Join(base, "voice.json"),
 		generated:  map[string]struct{}{},
+		done:       make(chan struct{}),
 		config: VoiceConfig{
 			Host:      tts.DefaultHost,
 			Port:      tts.DefaultPort,
@@ -123,11 +128,13 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 		}
 		application.Get().Event.Emit("voice-server-state", st)
 	}
+	go s.sampleGPU()
 	return s, nil
 }
 
 // ServiceShutdown はアプリ終了時に起動したサーバを止める
 func (s *VoiceService) ServiceShutdown() error {
+	close(s.done)
 	return s.server.Stop()
 }
 
@@ -346,18 +353,40 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	return nil
 }
 
-// gpuWatchInterval は生成中に GPU メモリを調べる間隔
-const gpuWatchInterval = 2 * time.Second
+const (
+	// gpuWatchInterval は生成中にサーバの VRAM を調べる間隔
+	gpuWatchInterval = 2 * time.Second
+	// gpuSampleInterval は生成していないときに調べる間隔（最大値を覚えておくため）
+	gpuSampleInterval = 5 * time.Second
+)
 
-// watchGPU は ctx が終わるまで GPU メモリを定期的に調べ、ほぼ埋まっていたら
+// sampleGPU は生成していないときもサーバの VRAM を読み、最大値を覚えておく。
+// 生成中にしか見ないと、最初の生成より先にゲームなどを始めたとき追い出しに気づけない。
+func (s *VoiceService) sampleGPU() {
+	t := time.NewTicker(gpuSampleInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-t.C:
+		}
+		if !s.running.Load() {
+			s.gpu.Evicted(s.GetConfig().Port)
+		}
+	}
+}
+
+// watchGPU は ctx が終わるまでサーバの VRAM を定期的に調べ、メインメモリへ追い出されていたら
 // voice-gpu-low を1回だけ通知する。戻り値は結果に載せるためのフラグ。
 func (s *VoiceService) watchGPU(ctx context.Context) *atomic.Bool {
 	low := &atomic.Bool{}
+	port := s.GetConfig().Port
 	go func() {
 		t := time.NewTicker(gpuWatchInterval)
 		defer t.Stop()
 		for {
-			if tts.GPUMemoryLow(ctx) && ctx.Err() == nil {
+			if s.gpu.Evicted(port) && ctx.Err() == nil {
 				low.Store(true)
 				application.Get().Event.Emit("voice-gpu-low", nil)
 				return

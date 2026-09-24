@@ -1,47 +1,45 @@
 package tts
 
-import (
-	"context"
-	"os/exec"
-	"strconv"
-	"strings"
-	"time"
-)
+import "sync"
 
-// GPUMemoryLowRatio を超えて専用メモリを使っていると「不足気味」とみなす。
-// Windows の NVIDIA ドライバは VRAM があふれるとメインメモリで補う（Sysmem Fallback）ため、
-// エラーにはならず生成が何倍も遅くなる。その手前の目安。
-const GPUMemoryLowRatio = 0.95
+// EvictedThreshold だけ専用メモリ（VRAM）が最大値から減ったら「追い出された」とみなす。
+//
+// Windows の NVIDIA ドライバは、他のアプリ（ゲームなど）が VRAM を使うとサーバの分を
+// メインメモリへ移す（Sysmem Fallback）。エラーにはならず生成が何倍も遅くなる。
+// VRAM 全体の使用率は満杯の手前で行き来するので目安にならない。
+// PyTorch は確保した VRAM を手放さないため、サーバの専用メモリが減るのは追い出されたときだけ。
+const EvictedThreshold = 128 << 20
 
-// GPUMemoryLow は nvidia-smi で GPU の専用メモリがほぼ埋まっているかを調べる。
-// nvidia-smi が無い・読めないときは false（判断できないものは警告しない）。
-// GPU が複数あれば、どれか1つでも埋まっていれば true。
-func GPUMemoryLow(ctx context.Context) bool {
+// GPUMonitor はサーバのプロセスの専用メモリを見張り、追い出されたかを判定する
+type GPUMonitor struct {
+	mu   sync.Mutex
+	pid  uint32
+	peak uint64
+}
 
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
+// Evicted は port で待ち受けているサーバの専用メモリが最大値から減っていれば true。
+// サーバが見つからない・値が読めない環境では false（判断できないものは警告しない）。
+// 最大値はこの監視の中で見たものなので、見張り始めた時点で既に追い出されていると気づけない。
+func (m *GPUMonitor) Evicted(port int) bool {
 
-	cmd := exec.CommandContext(ctx, "nvidia-smi",
-		"--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits")
-	hideConsole(cmd)
-	out, err := cmd.Output()
-	if err != nil {
+	pid, ok := listenerPID(port)
+	if !ok {
+		return false
+	}
+	cur, ok := dedicatedUsage(pid)
+	if !ok {
 		return false
 	}
 
-	for _, line := range strings.Split(string(out), "\n") {
-		used, total, ok := strings.Cut(line, ",")
-		if !ok {
-			continue
-		}
-		u, err1 := strconv.ParseFloat(strings.TrimSpace(used), 64)
-		t, err2 := strconv.ParseFloat(strings.TrimSpace(total), 64)
-		if err1 != nil || err2 != nil || t <= 0 {
-			continue
-		}
-		if u/t >= GPUMemoryLowRatio {
-			return true
-		}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if pid != m.pid {
+		// サーバが起動し直された
+		m.pid = pid
+		m.peak = 0
 	}
-	return false
+	if cur > m.peak {
+		m.peak = cur
+	}
+	return m.peak-cur >= EvictedThreshold
 }
