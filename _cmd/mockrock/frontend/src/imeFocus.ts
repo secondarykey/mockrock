@@ -55,6 +55,8 @@ export function installImeFocusFix() {
     const dir = target.selectionDirection ?? undefined
     relay.focus({ preventScroll: true })
     requestAnimationFrame(() => {
+      // 戻す前にクリック等でフォーカスが移っていればそちらを優先する（別の欄をクリックして戻った場合）
+      if (document.activeElement !== relay) return
       target.focus({ preventScroll: true })
       if (start !== null && end !== null) target.setSelectionRange(start, end, dir)
     })
