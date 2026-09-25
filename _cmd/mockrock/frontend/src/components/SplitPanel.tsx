@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import { Events } from '@wailsio/runtime'
 import * as SplitService from '@bindings/splitservice.js'
+import { toolsReady } from './ToolsDialog'
 
 interface Props {
   onComplete: (outDir: string) => void
+  onOpenTools: () => void
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -13,8 +15,7 @@ const STAGE_LABELS: Record<string, string> = {
   write: 'Writing files',
 }
 
-export default function SplitPanel({ onComplete }: Props) {
-  const [ffmpeg, setFfmpeg] = useState('ffmpeg')
+export default function SplitPanel({ onComplete, onOpenTools }: Props) {
   const [pad, setPad] = useState(0.1)
   const [minDuration, setMinDuration] = useState(0.2)
   const [dedup, setDedup] = useState(false)
@@ -31,7 +32,6 @@ export default function SplitPanel({ onComplete }: Props) {
 
   useEffect(() => {
     SplitService.GetConfig().then((cfg: any) => {
-      setFfmpeg(cfg.ffmpeg)
       setPad(cfg.pad)
       setMinDuration(cfg.minDuration)
       setDedup(cfg.dedup)
@@ -84,18 +84,16 @@ export default function SplitPanel({ onComplete }: Props) {
     }
   }
 
-  const handleSelectFfmpeg = async () => {
-    try {
-      const path = await SplitService.SelectFFmpegBinary()
-      if (path) setFfmpeg(path as string)
-    } catch (e) {
-      console.error(e)
-    }
-  }
-
+  // 設定（Tools）が済んでいなければ、先に設定を開く
   const handleSplit = async () => {
     try {
-      await SplitService.SetConfig({ ffmpeg, pad, minDuration, dedup, seq } as any)
+      if (!(await toolsReady())) {
+        onOpenTools()
+        return
+      }
+      // ffmpeg のパスは Tools で決めたものをそのまま使う
+      const cfg: any = await SplitService.GetConfig()
+      await SplitService.SetConfig({ ...cfg, pad, minDuration, dedup, seq })
 
       // 出力先に前回の結果が残っていると連番・時系列が混ざるため確認する
       const existing = await SplitService.ExistingOutputCount(outDir)
@@ -129,14 +127,9 @@ export default function SplitPanel({ onComplete }: Props) {
 
   return (
     <div className="transcribe-panel split-panel">
-      <h3>Movie Split</h3>
-
-      <div className="form-row">
-        <label>FFmpeg:</label>
-        <div className="input-with-btn">
-          <input value={ffmpeg} onChange={e => setFfmpeg(e.target.value)} />
-          <button onClick={handleSelectFfmpeg}>...</button>
-        </div>
+      <div className="panel-head">
+        <h3>Movie Split</h3>
+        <button className="panel-head-btn" onClick={onOpenTools} title="Tools (whisper.cpp / ffmpeg)">⚙</button>
       </div>
 
       <div className="form-row">

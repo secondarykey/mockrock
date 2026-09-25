@@ -56,7 +56,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 - **一覧の上** — Open Directory、Refresh、開いているディレクトリ、Search
 - **一覧の下** — Rename Files、Save
 - **プレイヤーの下** — Auto Play、Continuous Input
-- **右パネル** — 文字起こし（Whisper Settings）、Movie Split
+- **右パネル** — 文字起こし（Transcribe）、Movie Split。見出しの ⚙ で外部ツールの設定（Tools）を開く
 
 - **Open Directory** — `list.tsv` を読み込み、ファイルシステムと自動照合（リネームはハッシュで追跡し、文字起こし済みの値を引き継ぐ）
 - **Refresh** — ファイルの追加・削除・リネームを再取り込み。新規・欠落の件数を一覧の上に表示。欠落ファイルがある場合は自動保存されず、次に保存するまで TSV に記録が残る
@@ -69,7 +69,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 ### 外部ツール
 
-パスはアプリ内の右パネル（Whisper Settings / Movie Split）で指定します。
+パスは右パネルの見出しの ⚙ から開く **Tools** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば `%APPDATA%\mockrock\transcribe.json` / `split.json` に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Split Movie を押すと Tools が開きます。
 
 1. **whisper.cpp CLI バイナリ**
    - https://github.com/ggml-org/whisper.cpp/releases から Windows 用をダウンロード

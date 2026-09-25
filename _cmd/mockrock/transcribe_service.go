@@ -17,23 +17,33 @@ type TranscribeConfig struct {
 
 type TranscribeService struct {
 	fileSvc *FileService
-	config  TranscribeConfig
-	stopped atomic.Bool
-	running atomic.Bool
+	// configPath は設定の保存先（transcribe.json）。一度設定すれば次回起動時も使える
+	configPath string
+	config     TranscribeConfig
+	stopped    atomic.Bool
+	running    atomic.Bool
 }
 
 func NewTranscribeService(fileSvc *FileService) *TranscribeService {
-	return &TranscribeService{
-		fileSvc: fileSvc,
+	s := &TranscribeService{
+		fileSvc:    fileSvc,
+		configPath: settingsPath("transcribe.json"),
 		config: TranscribeConfig{
 			Whisper: "whisper-cli",
 			Lang:    "ja",
 		},
 	}
+	loadSettings(s.configPath, &s.config)
+	return s
 }
 
-func (s *TranscribeService) SetConfig(cfg TranscribeConfig) {
+// SetConfig は設定を反映し、変わっていれば保存する
+func (s *TranscribeService) SetConfig(cfg TranscribeConfig) error {
+	if cfg == s.config {
+		return nil
+	}
 	s.config = cfg
+	return saveSettings(s.configPath, cfg)
 }
 
 func (s *TranscribeService) GetConfig() TranscribeConfig {

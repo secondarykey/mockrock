@@ -32,6 +32,9 @@ type SplitResult struct {
 type SplitService struct {
 	transcribeSvc *TranscribeService
 
+	// configPath は設定の保存先（split.json）
+	configPath string
+
 	mu     sync.Mutex
 	config SplitConfig
 	cancel context.CancelFunc
@@ -40,20 +43,28 @@ type SplitService struct {
 }
 
 func NewSplitService(transcribeSvc *TranscribeService) *SplitService {
-	return &SplitService{
+	s := &SplitService{
 		transcribeSvc: transcribeSvc,
+		configPath:    settingsPath("split.json"),
 		config: SplitConfig{
 			FFmpeg:      "ffmpeg",
 			Pad:         0.1,
 			MinDuration: 0.2,
 		},
 	}
+	loadSettings(s.configPath, &s.config)
+	return s
 }
 
-func (s *SplitService) SetConfig(cfg SplitConfig) {
+// SetConfig は設定を反映し、変わっていれば保存する
+func (s *SplitService) SetConfig(cfg SplitConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if cfg == s.config {
+		return nil
+	}
 	s.config = cfg
+	return saveSettings(s.configPath, cfg)
 }
 
 func (s *SplitService) GetConfig() SplitConfig {

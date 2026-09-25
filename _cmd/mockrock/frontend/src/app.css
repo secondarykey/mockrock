@@ -409,8 +409,38 @@ audio {
 .transcribe-panel h3 {
   font-size: 13px;
   color: #888;
-  margin-bottom: 12px;
   text-transform: uppercase;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel-head-btn {
+  width: 26px;
+  height: 26px;
+  background: none;
+  color: #888;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.panel-head-btn:hover {
+  background: #2a2a4e;
+  color: #ddd;
+}
+
+.tools-dialog {
+  width: min(520px, 92vw);
+}
+
+.tools-dialog-body {
+  padding: 16px;
 }
 
 .form-row {
