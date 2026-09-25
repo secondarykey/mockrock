@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, forwardRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Events } from '@wailsio/runtime'
 import * as VoiceService from '@bindings/voiceservice.js'
 import * as FileService from '@bindings/fileservice.js'
@@ -65,7 +64,6 @@ export default function VoiceView() {
 
   const [personDialog, setPersonDialog] = useState(false)
   const [serverDialog, setServerDialog] = useState(false)
-  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null)
 
   const pendingRef = useRef<{ text: string, personId: string, personName: string } | null>(null)
   const latestAudioRef = useRef<HTMLAudioElement>(null)
@@ -79,8 +77,6 @@ export default function VoiceView() {
   }
 
   useEffect(() => {
-    setToolbarSlot(document.getElementById('voice-toolbar'))
-
     VoiceService.GetConfig().then((cfg: any) => {
       setConfig(cfg as VoiceConfig)
       setLoaded(true)
@@ -211,38 +207,8 @@ export default function VoiceView() {
 
   const serverBusy = server.state === 'starting' || server.state === 'syncing' || server.state === 'stopping'
 
-  const toolbar = (
-    <>
-      <select className="voice-person-select" value={personId}
-        onChange={e => setPersonId(e.target.value)} disabled={persons.length === 0}>
-        {persons.length === 0 && <option value="">-</option>}
-        {persons.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
-      <button onClick={() => setPersonDialog(true)}>Persons...</button>
-      <span className="toolbar-spacer" />
-      <button className="server-pill" onClick={() => setServerDialog(true)}>
-        <span className={`server-dot ${server.state}`} />
-        {SERVER_STATE_LABELS[server.state] ?? server.state}
-      </button>
-      {server.state === 'stopped' && (
-        <button onClick={server.start} disabled={!config.serverDir}>Start</button>
-      )}
-      {server.reachable === 'ok' && (
-        <button onClick={handleReload} disabled={running || reloading}
-          title="Unload the model from the server. It is loaded again on the next generation, which recovers the speed after GPU memory ran short.">
-          {reloading ? 'Reloading...' : 'Reload model'}
-        </button>
-      )}
-      {(server.state === 'running' || serverBusy) && (
-        <button onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>
-      )}
-    </>
-  )
-
   return (
     <div className="main-content voice-view">
-      {toolbarSlot && createPortal(toolbar, toolbarSlot)}
-
       {personDialog && (
         <PersonDialog persons={persons} initialId={personId}
           onChanged={handlePersonsChanged} onClose={() => setPersonDialog(false)} />
@@ -253,15 +219,14 @@ export default function VoiceView() {
       )}
 
       <div className="voice-compose">
-        <div className="voice-compose-person">
-          {person ? (
-            <>
-              <span className="voice-person-name">{person.name}</span>
-              {person.caption && <span className="voice-person-caption">{person.caption}</span>}
-            </>
-          ) : (
-            <button onClick={() => setPersonDialog(true)}>New Person</button>
-          )}
+        <div className="voice-bar voice-compose-person">
+          <select className="voice-person-select" value={personId}
+            onChange={e => setPersonId(e.target.value)} disabled={persons.length === 0}>
+            {persons.length === 0 && <option value="">-</option>}
+            {persons.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <button onClick={() => setPersonDialog(true)}>Persons...</button>
+          {person?.caption && <span className="voice-person-caption" title={person.caption}>{person.caption}</span>}
         </div>
 
         <div className="voice-field voice-field-text">
@@ -296,6 +261,25 @@ export default function VoiceView() {
             </>
           ) : (
             status && <span>{status}</span>
+          )}
+        </div>
+
+        <div className="voice-bar voice-compose-server">
+          <button className="server-pill" onClick={() => setServerDialog(true)}>
+            <span className={`server-dot ${server.state}`} />
+            {SERVER_STATE_LABELS[server.state] ?? server.state}
+          </button>
+          {server.state === 'stopped' && (
+            <button onClick={server.start} disabled={!config.serverDir}>Start</button>
+          )}
+          {server.reachable === 'ok' && (
+            <button onClick={handleReload} disabled={running || reloading}
+              title="Unload the model from the server. It is loaded again on the next generation, which recovers the speed after GPU memory ran short.">
+              {reloading ? 'Reloading...' : 'Reload model'}
+            </button>
+          )}
+          {(server.state === 'running' || serverBusy) && (
+            <button onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>
           )}
         </div>
       </div>

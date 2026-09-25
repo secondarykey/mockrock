@@ -307,7 +307,7 @@ function App() {
           className={voiceMode ? 'active-mode-btn' : ''}>
           TTS
         </button>
-        {voiceMode ? <div id="voice-toolbar" className="voice-toolbar" /> : (<>
+        {voiceMode ? <span className="toolbar-spacer" /> : (<>
         <button onClick={handleSelectDir}>Open Directory</button>
         <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
         <span className="dir-path">{dir || 'No directory selected'}</span>

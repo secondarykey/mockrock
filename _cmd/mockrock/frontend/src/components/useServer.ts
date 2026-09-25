@@ -25,7 +25,7 @@ export interface ServerHandle {
   sync: () => void
 }
 
-// Irodori-TTS サーバの状態・出力を購読する（ツールバーの表示とサーバ設定画面で共有）
+// Irodori-TTS サーバの状態・出力を購読する（入力欄の下のサーバ操作とサーバ設定画面で共有）
 export function useServer(host: string, port: number, ready: boolean): ServerHandle {
   const [procState, setProcState] = useState('stopped')
   const [error, setError] = useState('')

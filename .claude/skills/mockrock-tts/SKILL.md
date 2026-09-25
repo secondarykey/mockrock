@@ -30,7 +30,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 ```
 [VoiceView (React)] ──bindings──> [VoiceService (Go)] ──> tts.Client ──HTTP──> Irodori-TTS (Gradio)
-      │  ツールバーへ portal                │                                  ▲
+      │                                     │                                  ▲
       │  PersonDialog / ServerDialog        ├─> tts.PersonStore (persons.json)  │
       │  RefPicker（一覧から参照音声）      ├─> tts.Server ──uv run──────────────┘
       │                                     │     （Job Object で子孫ごと管理）
@@ -51,7 +51,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `_cmd/mockrock/trash_*.go` | ごみ箱へ移す（Windows は `SHFileOperationW`） |
 | `_cmd/mockrock/file_service.go` | `AddFile`（一覧へ追加）、`mediaURL`（配信許可）、`pathByHash`、`onRenamed` |
 | `audio/file.go` | `ListFile.Add`（コピー・重複拒否・連番） |
-| `frontend/src/components/VoiceView.tsx` | TTS 画面本体（入力・生成結果・ツールバー） |
+| `frontend/src/components/VoiceView.tsx` | TTS 画面本体（人物選択・入力・サーバ操作・生成結果） |
 | `frontend/src/components/{PersonDialog,ServerDialog,RefPicker,Modal}.tsx` | ダイアログ群 |
 | `frontend/src/components/{useServer.ts,voice.ts}` | サーバ状態の購読、共有型 |
 | `frontend/src/volume.tsx` | アプリ全体のマスタ音量（TTS の再生も従う） |
@@ -95,7 +95,7 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   遅くなるのは、他のアプリ（軽いゲームでも）が VRAM を使い、NVIDIA ドライバがサーバの分を
   メインメモリに置いたとき（Sysmem Fallback。エラーにならず、実測で 17 秒 → 36〜90 秒）。
   サーバ起動後にゲームを始めても、ゲーム中にサーバを起動しても起きる。**他のアプリを終了しても戻らない**
-  （PyTorch が確保したメモリを持ち続けるため）。サーバの再起動か、ツールバーの **Reload model**
+  （PyTorch が確保したメモリを持ち続けるため）。サーバの再起動か、入力欄の下の **Reload model**
   （`_clear_runtime_cache` でモデルを破棄 → 次の生成で読み直し）で戻る。実測: 19.5 秒 → 読み直し 8.8 秒 → 2.5 秒。
   VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。
   他のアプリ（Blender など）も VRAM を使うので、普段の使い方（参照音声あり）でも共有メモリは約 1GB ある
@@ -119,7 +119,7 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
 ## 動作確認のしかた
 
 - ライブラリ: `go vet ./tts ./audio`、アプリ: `cd _cmd/mockrock && go vet . && wails3 generate bindings -ts && (cd frontend && npx tsc --noEmit -p .)`
-- 実機: `wails3 build` → `bin/mockrock.exe`。**再ビルドで mockrock を落とすと起動中のサーバも止まる**ので、TTS 画面のツールバー Start で起動し直す
+- 実機: `wails3 build` → `bin/mockrock.exe`。**再ビルドで mockrock を落とすと起動中のサーバも止まる**ので、TTS 画面の入力欄の下の Start で起動し直す
 - サーバだけ試すなら別ポート（例 7862）で `tts.Server` を起動するスクラッチプログラムを作ると、ユーザのサーバと衝突しない
 - テストファイルはリポジトリに置かない方針。必要なら一時的な `_test.go` を作って実行後に消す
 

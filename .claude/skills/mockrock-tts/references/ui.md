@@ -1,20 +1,24 @@
 # TTS 画面（フロントエンド）
 
 画面の方針: メイン領域は **入力（左）と生成結果（右）だけ**。人物の管理とサーバ設定は
-ツールバーから開くダイアログに逃がす（以前は設定類が画面の大半を占めて不評だった）。
+ダイアログに逃がす（以前は設定類が画面の大半を占めて不評だった）。上のツールバーはアプリ全体のもの
+（TTS の切り替えと音量）で、TTS の機能の操作は置かない（置いていたら不評だった）。
 操作説明は画面に書かない（ユーザ規約）。補足は `title` のツールチップのみ。
 
 ## 構成
 
 ```
 App.tsx
- ├─ ツールバー: [TTS] トグル ─ voiceMode のときは <div id="voice-toolbar"> だけ置く ─ <MasterVolume/>
+ ├─ ツールバー: [TTS] トグル ─ voiceMode のときは空白だけ ─ <MasterVolume/>
  └─ voiceMode ? <VoiceView/> : 一覧画面
 
 VoiceView.tsx
- ├─ createPortal → #voice-toolbar: 人物 <select>、Persons...、サーバ状態（押すと ServerDialog）、
- │    Reload model（サーバに到達できるときだけ。モデルを破棄して次の生成で読み直す）、Start/Stop
- ├─ 左 .voice-compose: 選択中の人物、Text（大）、Caption、Seconds、Generate（Ctrl+Enter）
+ ├─ 左 .voice-compose（上から）
+ │    ├─ 人物 <select>、Persons...、人物のキャプション
+ │    ├─ Text、Caption、Seconds、Generate（Ctrl+Enter）
+ │    ├─ .voice-status: プログレスバー・GPU 注意・エラー。表示の有無で Generate が動かないよう常に固定の高さ
+ │    └─ サーバ状態（押すと ServerDialog）、Reload model（サーバに到達できるときだけ。
+ │         モデルを破棄して次の生成で読み直す）、Start/Stop
  ├─ 右 .voice-history: 生成結果カード（再生・seed・生成時間・GPU 注意・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）
@@ -22,7 +26,7 @@ VoiceView.tsx
 ```
 
 - `useServer(host, port, ready)`: `voice-server-*` を購読し、状態・ログ・到達確認をまとめる。
-  ツールバーと ServerDialog で共有するため VoiceView で 1 回だけ使う
+  入力欄の下のサーバ操作と ServerDialog で共有するため VoiceView で 1 回だけ使う
 - `Modal`: 開いた順にスタックを持ち、Esc は最前面だけが受け取る（RefPicker を PersonDialog の上に重ねるため）
 - `voice.ts`: `Person` / `RefWav` / `VoiceConfig` の型、`toPayload`（created/updated を除く）
 - 設定（`VoiceConfig`）は丸ごと state に持ち、変わるたびに `SetConfig` で保存する。
