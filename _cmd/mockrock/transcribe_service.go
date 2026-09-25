@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"path/filepath"
 	"sync/atomic"
 
@@ -17,23 +18,26 @@ type TranscribeConfig struct {
 
 type TranscribeService struct {
 	fileSvc *FileService
-	// configPath は設定の保存先（transcribe.json）。一度設定すれば次回起動時も使える
-	configPath string
-	config     TranscribeConfig
-	stopped    atomic.Bool
-	running    atomic.Bool
+	// settings の transcribe に保存する。一度設定すれば次回起動時も使える
+	settings *Settings
+	config   TranscribeConfig
+	stopped  atomic.Bool
+	running  atomic.Bool
 }
 
-func NewTranscribeService(fileSvc *FileService) *TranscribeService {
+func NewTranscribeService(fileSvc *FileService, settings *Settings) *TranscribeService {
 	s := &TranscribeService{
-		fileSvc:    fileSvc,
-		configPath: settingsPath("transcribe.json"),
+		fileSvc:  fileSvc,
+		settings: settings,
 		config: TranscribeConfig{
 			Whisper: "whisper-cli",
 			Lang:    "ja",
 		},
 	}
-	loadSettings(s.configPath, &s.config)
+	// 壊れていても既定値で動けるので、ログに残すだけにする
+	if err := settings.Load("transcribe", &s.config); err != nil {
+		log.Print(err)
+	}
 	return s
 }
 
@@ -43,7 +47,7 @@ func (s *TranscribeService) SetConfig(cfg TranscribeConfig) error {
 		return nil
 	}
 	s.config = cfg
-	return saveSettings(s.configPath, cfg)
+	return s.settings.Save("transcribe", cfg)
 }
 
 func (s *TranscribeService) GetConfig() TranscribeConfig {

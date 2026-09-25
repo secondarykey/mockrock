@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -32,8 +33,8 @@ type SplitResult struct {
 type SplitService struct {
 	transcribeSvc *TranscribeService
 
-	// configPath は設定の保存先（split.json）
-	configPath string
+	// settings の split に保存する
+	settings *Settings
 
 	mu     sync.Mutex
 	config SplitConfig
@@ -42,17 +43,20 @@ type SplitService struct {
 	running atomic.Bool
 }
 
-func NewSplitService(transcribeSvc *TranscribeService) *SplitService {
+func NewSplitService(transcribeSvc *TranscribeService, settings *Settings) *SplitService {
 	s := &SplitService{
 		transcribeSvc: transcribeSvc,
-		configPath:    settingsPath("split.json"),
+		settings:      settings,
 		config: SplitConfig{
 			FFmpeg:      "ffmpeg",
 			Pad:         0.1,
 			MinDuration: 0.2,
 		},
 	}
-	loadSettings(s.configPath, &s.config)
+	// 壊れていても既定値で動けるので、ログに残すだけにする
+	if err := settings.Load("split", &s.config); err != nil {
+		log.Print(err)
+	}
 	return s
 }
 
@@ -64,7 +68,7 @@ func (s *SplitService) SetConfig(cfg SplitConfig) error {
 		return nil
 	}
 	s.config = cfg
-	return saveSettings(s.configPath, cfg)
+	return s.settings.Save("split", cfg)
 }
 
 func (s *SplitService) GetConfig() SplitConfig {

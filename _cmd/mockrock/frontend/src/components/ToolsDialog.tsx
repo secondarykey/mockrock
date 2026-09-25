@@ -20,7 +20,7 @@ interface Props {
 }
 
 // whisper.cpp と ffmpeg の設定。一度決めれば変えないものなので普段は隠しておき、
-// 変わるたびに Go 側へ送って保存する（transcribe.json / split.json）
+// 変わるたびに Go 側へ送って保存する（settings.json の transcribe / split）
 export default function ToolsDialog({ onClose }: Props) {
   const [tc, setTc] = useState<TranscribeConfig | null>(null)
   const [split, setSplit] = useState<any>(null)

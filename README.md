@@ -69,7 +69,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 ### 外部ツール
 
-パスは右パネルの見出しの ⚙ から開く **Tools** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば `%APPDATA%\mockrock\transcribe.json` / `split.json` に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Split Movie を押すと Tools が開きます。
+パスは右パネルの見出しの ⚙ から開く **Tools** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Split Movie を押すと Tools が開きます。
 
 1. **whisper.cpp CLI バイナリ**
    - https://github.com/ggml-org/whisper.cpp/releases から Windows 用をダウンロード
@@ -89,6 +89,19 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 3. **ffmpeg**（動画の切り出しにのみ必要）
    - https://ffmpeg.org/download.html
    - PATH が通っていれば `ffmpeg` のままで動きます
+
+### 設定ファイル
+
+アプリの設定はすべて `%APPDATA%\mockrock\settings.json` の 1 ファイルに保存します。
+
+| セクション | 内容 |
+|------------|------|
+| `transcribe` | whisper.cpp の CLI・モデル・言語（Tools） |
+| `split` | ffmpeg（Tools）と Movie Split のオプション |
+| `voice` | 音声作成のサーバ設定・出力先 |
+| `persons` | 音声作成の人物 |
+
+以前のバージョンの `persons.json` / `voice.json` は、`settings.json` が無いときに一度だけ取り込み、`.bak` に改名して残します。音量と TTS で選択中の人物だけは画面側（WebView の localStorage）に保存しています。
 
 ## ツール群（_cmd）
 
@@ -170,7 +183,7 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
   - **GPU メモリの注意** — GPU を使う他のアプリ（ゲームなど）で VRAM が足りなくなると、NVIDIA ドライバがモデルの一部をメインメモリに置き、エラーにならないまま生成が何倍も遅くなる（CPU に切り替わるわけではない）。生成中にサーバのメモリがメインメモリ側へ普段より多く置かれていたら、生成中の表示と結果カードに注意を出す。他のアプリを終了しても自然には戻らないが、**Reload model** で速くなることがある（Windows のみ）
   - **Add to list** — mockrock で開いている一覧のディレクトリへコピーし、生成したテキストを文字起こしとして `list.tsv` に登録する。同じ内容のファイルは重複登録しない。同名ファイルがあれば `_2` などを付ける
   - **×** — カードを消し、音声ファイルはごみ箱へ移す（このセッションで作成したものに限る。一覧へ追加したコピーは消えない）
-- **人物（Persons...）** — 名前・声質のキャプション・シード・参照音声を持つ。ID は UUID v7。Irodori-TTS には話者を登録・命名する API が無いため、人物はすべて mockrock 側で管理する（`%APPDATA%\mockrock\persons.json`）
+- **人物（Persons...）** — 名前・声質のキャプション・シード・参照音声を持つ。ID は UUID v7。Irodori-TTS には話者を登録・命名する API が無いため、人物はすべて mockrock 側で管理する（設定ファイルの `persons`）
   - **シード** — 空ならランダム。生成結果の **Keep seed** でそのとき使われたシードを人物に固定でき、同じ声を再現しやすくなる
   - **参照音声** — 指定するとその声に寄せる（生成のたびにサーバへアップロードする）。**Select...** で mockrock で開いている一覧から（テキスト検索・お気に入り絞り込み・試聴可）、**Import...** で任意のファイルから追加する
   - 参照音声はパスと内容のハッシュ・サイズで記録する。一覧の **Rename Files** を行うと人物側のパスも自動で置き換わる。エクスプローラ等でリネーム・移動した場合も、生成時に「開いている一覧 → 元のディレクトリの list.tsv → 元のディレクトリの同サイズのファイル」の順にハッシュで探し直してパスを更新する
@@ -178,7 +191,7 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
   - Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはダイアログ右側に表示される
   - mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
   - uv は未指定なら PATH と winget・インストーラの既定の場所から探す。ディレクトリは `Documents\Irodori-TTS` があれば既定値になる
-  - 設定は `%APPDATA%\mockrock\voice.json` に保存される
+  - 設定は設定ファイルの `voice` に保存される
 - **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrock\voices`、サーバ設定で変更）
 
 ## パッケージ構成

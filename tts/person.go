@@ -4,9 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -64,27 +62,21 @@ func (p Person) RefPaths() []string {
 	return paths
 }
 
-// PersonStore は人物を JSON ファイルで保持する
+// PersonStore は人物を保持する。保存先は呼び出し側が決める（アプリでは設定ファイルの persons）
 type PersonStore struct {
-	path    string
+	save    func([]Person) error
 	mu      sync.Mutex
 	persons []*Person
 }
 
-// OpenPersonStore はファイルを読み込む（無ければ空で開始する）
-func OpenPersonStore(path string) (*PersonStore, error) {
-	s := &PersonStore{path: path}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return s, nil
-		}
-		return nil, err
+// NewPersonStore は読み込み済みの人物で開始し、変更のたびに save で保存する
+func NewPersonStore(persons []Person, save func([]Person) error) *PersonStore {
+	s := &PersonStore{save: save}
+	for _, p := range persons {
+		cp := p.clone()
+		s.persons = append(s.persons, &cp)
 	}
-	if err := json.Unmarshal(b, &s.persons); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
-	}
-	return s, nil
+	return s
 }
 
 // List は人物の一覧（コピー）を返す
@@ -195,20 +187,13 @@ func (s *PersonStore) find(id string) *Person {
 	return nil
 }
 
-// write は一時ファイル経由で書き換える（途中で落ちても元のファイルを壊さない）
+// write は現在の人物を保存する
 func (s *PersonStore) write() error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
+	list := make([]Person, len(s.persons))
+	for i, p := range s.persons {
+		list[i] = p.clone()
 	}
-	b, err := json.MarshalIndent(s.persons, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return s.save(list)
 }
 
 // NewUUIDv7 は RFC 9562 の UUID v7 を返す

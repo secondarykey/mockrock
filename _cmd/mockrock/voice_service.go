@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -16,7 +15,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// VoiceConfig は音声作成の設定（voice.json に保存する）
+// VoiceConfig は音声作成の設定（settings.json の voice に保存する）
 type VoiceConfig struct {
 	// Host / Port は Irodori-TTS の待ち受け先（起動時の引数と接続先の両方に使う）
 	Host   string `json:"host"`
@@ -59,10 +58,10 @@ type VoiceResult struct {
 
 // VoiceService は Irodori-TTS で人物ごとの音声を作成する
 type VoiceService struct {
-	fileSvc    *FileService
-	store      *tts.PersonStore
-	server     *tts.Server
-	configPath string
+	fileSvc  *FileService
+	store    *tts.PersonStore
+	server   *tts.Server
+	settings *Settings
 
 	mu     sync.Mutex
 	config VoiceConfig
@@ -73,23 +72,23 @@ type VoiceService struct {
 	running atomic.Bool
 }
 
-func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
-	base, err := os.UserConfigDir()
-	if err != nil {
+// NewVoiceService は設定ファイルの voice（サーバ設定）と persons（人物）を使う。
+// base は設定の置き場所で、生成した音声の既定の出力先（base\voices）にも使う
+func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*VoiceService, error) {
+	// 人物は作り直せないデータなので、読めなければ起動しない（既定値で上書きしないため）
+	var persons []tts.Person
+	if err := settings.Load("persons", &persons); err != nil {
 		return nil, err
 	}
-	base = filepath.Join(base, "mockrock")
-
-	store, err := tts.OpenPersonStore(filepath.Join(base, "persons.json"))
-	if err != nil {
-		return nil, err
-	}
+	store := tts.NewPersonStore(persons, func(list []tts.Person) error {
+		return settings.Save("persons", list)
+	})
 	s := &VoiceService{
-		fileSvc:    fileSvc,
-		store:      store,
-		server:     tts.NewServer(),
-		configPath: filepath.Join(base, "voice.json"),
-		generated:  map[string]struct{}{},
+		fileSvc:   fileSvc,
+		store:     store,
+		server:    tts.NewServer(),
+		settings:  settings,
+		generated: map[string]struct{}{},
 		config: VoiceConfig{
 			Host:      tts.DefaultHost,
 			Port:      tts.DefaultPort,
@@ -103,11 +102,7 @@ func NewVoiceService(fileSvc *FileService) (*VoiceService, error) {
 			s.config.ServerDir = dir
 		}
 	}
-	if b, err := os.ReadFile(s.configPath); err == nil {
-		if err := json.Unmarshal(b, &s.config); err != nil {
-			return nil, fmt.Errorf("parse %s: %w", s.configPath, err)
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
+	if err := settings.Load("voice", &s.config); err != nil {
 		return nil, err
 	}
 
@@ -138,14 +133,7 @@ func (s *VoiceService) SetConfig(cfg VoiceConfig) error {
 		return nil
 	}
 	s.config = cfg
-	b, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(s.configPath), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(s.configPath, b, 0o644)
+	return s.settings.Save("voice", cfg)
 }
 
 func (s *VoiceService) serverConfig() tts.ServerConfig {

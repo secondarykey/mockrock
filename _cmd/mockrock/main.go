@@ -69,9 +69,19 @@ func main() {
 	}))
 
 	fileSvc := NewFileService(port, secret, &mu, allowed)
-	transcribeSvc := NewTranscribeService(fileSvc)
-	splitSvc := NewSplitService(transcribeSvc)
-	voiceSvc, err := NewVoiceService(fileSvc)
+	// 設定は %APPDATA%\mockrock\settings.json の 1 ファイルにまとめる
+	settingsBase, err := settingsDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	settings, err := OpenSettings(settingsBase)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	transcribeSvc := NewTranscribeService(fileSvc, settings)
+	splitSvc := NewSplitService(transcribeSvc, settings)
+	voiceSvc, err := NewVoiceService(fileSvc, settings, settingsBase)
 	if err != nil {
 		log.Fatal(err)
 	}
