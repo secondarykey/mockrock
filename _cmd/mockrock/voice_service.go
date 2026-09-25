@@ -212,8 +212,9 @@ func (s *VoiceService) GetConfig() VoiceConfig {
 }
 
 // CheckServer はサーバに接続できるかを返す。
-// 届かないのは「起動していない」という状態なので error にしない
-// （error を返すと Wails が呼び出しの失敗として標準出力に書き、届かない間の定期確認のたびに出る）
+// 届かないのは「起動していない」という状態であってエラーではないので、error にしない
+// （error は Wails が呼び出しの失敗として標準出力に書く）。
+// 生成など、操作としてアクセスして失敗したときはエラーとして返す
 func (s *VoiceService) CheckServer() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
