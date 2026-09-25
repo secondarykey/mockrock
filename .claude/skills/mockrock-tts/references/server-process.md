@@ -40,6 +40,8 @@ stopped ──Start──> starting ──API 応答──> running
 - stdout と stderr を 1 本のパイプにまとめ、行ごとに `voice-server-log` で送る。直近 2000 行を保持（`GetServerLog`）
 - `\r` も行区切りにしている（tqdm などの進捗が 1 行ずつ出る）。ANSI エスケープは除去
 - 起動コマンドを `> uv.exe run ...` として先頭に記録し、終了時は `exited` / `exited: <理由>`
+- mockrock からも `Server.Log` で `[mockrock] …` の行を足す: 生成ごとの負荷の要約（`generate`）、注意（`warning`）、
+  Clear cache の前後のメモリ（`clear cache`）。external のサーバでも同じ所に出る（ログはプロセスではなく `Server` が持つ）
 
 ## Windows でのプロセス管理
 

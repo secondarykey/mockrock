@@ -41,10 +41,10 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 | 場所 | 役割 |
 |------|------|
-| `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
+| `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping・キャッシュ破棄）、`ServerURL`、`Model` / `Device` / `Precision` |
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
-| `tts/gpu*.go` | `Watch`（生成中に、サーバのメモリのあふれ・他のプロセスの GPU / CPU 使用を判定。Windows のみ）、`MemorySummary` |
-| `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
+| `tts/gpu*.go` | `Watch`（生成中に、サーバのメモリのあふれ・他のプロセスの GPU / CPU 使用を判定。Windows のみ）、`MemorySummary`（ログ用）、`LookupProcess`（サーバ画面の表示用） |
+| `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集（`Log` で mockrock からの行も足せる）、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（settings.json の voice）、人物 CRUD、生成、削除、サーバ操作 |
 | `_cmd/mockrock/refwav.go` | 参照音声のハッシュ補完・引き当て直し・Rename Files の反映 |
@@ -53,6 +53,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `audio/file.go` | `ListFile.Add`（コピー・重複拒否・連番） |
 | `frontend/src/components/VoiceView.tsx` | TTS 画面本体（人物選択・入力・サーバ操作・生成結果） |
 | `frontend/src/components/{PersonDialog,ServerDialog,RefPicker,Modal}.tsx` | ダイアログ群（ServerDialog は状態・サーバの情報・コンソールのみ） |
+| `frontend/src/components/ServerState.tsx` | サーバ状態のバッジ（入力欄の下と ServerDialog の見出しで共有） |
 | `frontend/src/components/SettingsDialog.tsx` | アプリ全体の設定（⚙）。TTS のサーバ設定（voice）もここ |
 | `frontend/src/components/{useServer.ts,voice.ts}` | サーバ状態の購読、共有型 |
 | `frontend/src/volume.tsx` | アプリ全体のマスタ音量（TTS の再生も従う） |

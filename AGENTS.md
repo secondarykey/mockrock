@@ -33,7 +33,7 @@ Project-specific skills live in `.claude/skills/` and are committed with the cod
 
 | Skill | Covers |
 |-------|--------|
-| [`mockrock-tts`](.claude/skills/mockrock-tts/SKILL.md) | TTS (voice generation) with Irodori-TTS: Gradio API and argument order, server start/stop via uv (Job Object), persons and reference audio (hash-based rename tracking), adding results to the list / recycle-bin delete, the TTS screen layout, measured performance |
+| [`mockrock-tts`](.claude/skills/mockrock-tts/SKILL.md) | TTS (voice generation) with Irodori-TTS: Gradio API and argument order, server start/stop via uv (Job Object), persons and reference audio (hash-based rename tracking), adding results to the list / recycle-bin delete, the TTS screen layout, slowdown detection (VRAM spill, GPU/CPU contention), measured performance |
 
 `.claude/skills/wails3` is a junction to a separate shared-skills repository outside this one; it is not tracked here and changes to it are committed there.
 
@@ -42,7 +42,7 @@ Project-specific skills live in `.claude/skills/` and are committed with the cod
 - `audio/` — TSV list file management (`ListFile`, `Transcription`). Files are identified by SHA-256 hash, enabling rename tracking. No playback code here (playback happens in the frontend via `<audio>`).
 - `transcribe/` — whisper.cpp and ffmpeg invocation: OGG→WAV conversion (mono, 16 kHz), whisper-cli runs, result capture. For video it also provides dialogue-segment detection (`DetectSegments`), silence trimming (`DetectSilence` / `TrimToSpeech`) and clip cutting (`CutSegment`). `SplitConfig` carries the knobs, a `Progress` callback and a `Ctx` used to kill the child process on cancel.
 - `split/` — orchestrates the whole video→clips flow on top of `transcribe` + `audio`: guards the output directory, names the files, cuts each clip and writes `list.tsv`. Shared by the CLI (`_cmd/mp4split.go`) and the app (`SplitService`) so both behave identically.
-- `tts/` — Irodori-TTS (Gradio) client, persons (`Person` / `RefWav`, UUID v7), and the uv-launched server process. Details: skill `mockrock-tts`.
+- `tts/` — Irodori-TTS (Gradio) client, persons (`Person` / `RefWav`, UUID v7), the uv-launched server process, and load detection during generation (`Watch`: VRAM spill, other processes' GPU / CPU use via PDH; Windows only). Details: skill `mockrock-tts`.
 - `_cmd/mockrock/` — Wails v3 app, **separate Go module** (`replace`d to the repo root). Go services:
   - `FileService` — directory open/refresh, TSV persistence (autosaves on every mutation), favorite/text updates, bulk rename, and a local media HTTP server whitelist (`127.0.0.1` + random port + token + path allowlist; audio is streamed to the frontend `<audio>` tag).
   - `TranscribeService` — single/batch whisper transcription in a background goroutine, progress via Wails events (`transcribe-progress`, `transcribe-complete`). All list mutations go through `FileService` lock-guarded helpers (`fileNames`/`setText`) — do not touch `listFile.Lines` directly from goroutines.
