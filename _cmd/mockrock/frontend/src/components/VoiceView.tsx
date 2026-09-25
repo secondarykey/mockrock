@@ -18,7 +18,7 @@ interface LoadWarning {
 const warningMessage = (w: LoadWarning) => {
   switch (w.kind) {
     case 'spill':
-      return 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Reload model may make it faster.'
+      return 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Clear cache may make it faster.'
     case 'gpu':
       return `${w.process || 'Another application'} is using the GPU. Generation may be slower than usual until it finishes.`
     case 'cpu':
@@ -85,7 +85,7 @@ export default function VoiceView() {
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
   const [warnings, setWarnings] = useState<LoadWarning[]>([])
-  const [reloading, setReloading] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [history, setHistory] = useState<Generated[]>([])
   const [listDir, setListDir] = useState('')
 
@@ -221,14 +221,14 @@ export default function VoiceView() {
     }
   }
 
-  const handleReload = async () => {
-    setReloading(true)
+  const handleClearCache = async () => {
+    setClearing(true)
     try {
-      await VoiceService.ReloadModel()
+      await VoiceService.ClearCache()
     } catch (e) {
       setStatus('Error: ' + errorText(e))
     } finally {
-      setReloading(false)
+      setClearing(false)
     }
   }
 
@@ -271,7 +271,7 @@ export default function VoiceView() {
             <input value={seconds} onChange={e => setSeconds(e.target.value)} placeholder="auto" />
           </div>
           {running ? (
-            <button className="voice-generate-btn stop-btn" onClick={() => VoiceService.StopGenerate()}>Stop</button>
+            <button className="voice-generate-btn stop-btn" onClick={() => VoiceService.StopGenerate()}>Cancel</button>
           ) : (
             <button className="voice-generate-btn" onClick={handleGenerate} disabled={!canGenerate}
               title="Ctrl+Enter">Generate</button>
@@ -291,21 +291,23 @@ export default function VoiceView() {
         </div>
 
         <div className="action-bar voice-compose-server">
-          <button className="server-pill" onClick={() => setServerDialog(true)}>
+          <span className="server-pill">
             <span className={`server-dot ${server.state}`} />
             {SERVER_STATE_LABELS[server.state] ?? server.state}
-          </button>
-          {server.state === 'stopped' && (
-            <button onClick={server.start} disabled={!config.serverDir}>Start</button>
-          )}
+          </span>
+          <button onClick={() => setServerDialog(true)}>Console...</button>
           {server.reachable === 'ok' && (
-            <button onClick={handleReload} disabled={running || reloading}
+            <button onClick={handleClearCache} disabled={running || clearing}
               title="Unload the model from the server. It is loaded again on the next generation, which recovers the speed after GPU memory ran short.">
-              {reloading ? 'Reloading...' : 'Reload model'}
+              {clearing ? 'Clearing...' : 'Clear cache'}
             </button>
           )}
+          {/* 起動・停止は他の操作から離して右端に置く */}
+          {server.state === 'stopped' && (
+            <button className="voice-server-toggle" onClick={server.start} disabled={!config.serverDir}>Start</button>
+          )}
           {(server.state === 'running' || serverBusy) && (
-            <button onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>
+            <button className="voice-server-toggle" onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>
           )}
         </div>
       </div>

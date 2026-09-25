@@ -195,9 +195,9 @@ func (s *VoiceService) CheckServer() error {
 	return tts.NewClient(s.serverConfig().URL()).Ping(ctx)
 }
 
-// ReloadModel はサーバに読み込み済みのモデルを破棄させる。次の生成で読み込み直す。
+// ClearCache はサーバに読み込み済みのモデルを破棄させる（Irodori-TTS の _clear_runtime_cache）。次の生成で読み込み直す。
 // VRAM が足りずに遅くなった状態から、他のアプリを終了した後に戻すためのもの
-func (s *VoiceService) ReloadModel() error {
+func (s *VoiceService) ClearCache() error {
 	if s.running.Load() {
 		return fmt.Errorf("generating")
 	}
@@ -207,7 +207,7 @@ func (s *VoiceService) ReloadModel() error {
 	before := tts.MemorySummary(port)
 	err := tts.NewClient(s.serverConfig().URL()).ClearRuntime(ctx)
 	// 破棄の前後でサーバのメモリがどう変わったかを残す（戻らなかったときに理由を追えるように）
-	s.server.Log(fmt.Sprintf("[mockrock] reload model: %s -> %s", before, tts.MemorySummary(port)))
+	s.server.Log(fmt.Sprintf("[mockrock] clear cache: %s -> %s", before, tts.MemorySummary(port)))
 	return err
 }
 

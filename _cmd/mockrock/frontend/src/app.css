@@ -1024,6 +1024,11 @@ audio {
   display: flex;
   align-items: center;
   gap: 6px;
+  font-size: 13px;
+}
+
+.voice-server-toggle {
+  margin-left: auto;
 }
 
 .server-dot {

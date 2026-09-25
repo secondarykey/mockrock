@@ -18,10 +18,10 @@ App.tsx
 VoiceView.tsx
  ├─ 左 .voice-compose（上から）
  │    ├─ 人物 <select>、Persons...、人物のキャプション
- │    ├─ Text、Caption、Seconds、Generate（Ctrl+Enter。サーバが応答するまで押せない。届かない間は 3 秒ごとに確認し直す）
+ │    ├─ Text、Caption、Seconds、Generate（生成中は Cancel。Ctrl+Enter。サーバが応答するまで押せない。届かない間は 3 秒ごとに確認し直す）
  │    ├─ .voice-status: プログレスバー・負荷の注意（最大 3 行）・エラー。表示の有無で Generate が動かないよう常に固定の高さ
- │    └─ サーバ状態（押すと ServerDialog）、Reload model（サーバに到達できるときだけ。
- │         モデルを破棄して次の生成で読み直す）、Start/Stop
+ │    └─ サーバ状態（ボタンではない表示）、Console...（ServerDialog）、Clear cache（サーバに到達できるときだけ。
+ │         モデルを破棄して次の生成で読み直す）、右端に離して Start/Stop
  ├─ 右 .voice-history: 生成結果カード（波形 + 再生・seed・生成時間・負荷の注意（GPU memory low / GPU busy / CPU busy）・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）

@@ -11,7 +11,7 @@ API の一覧と引数は `GET /gradio_api/info` で確認できる（`Ping` も
 |------|------|
 | `/_run_generation` | 生成（使っているのはこれだけ） |
 | `/_describe_runtime` | モデルの読み込み・状態確認（先読みに使える。未使用） |
-| `/_clear_runtime_cache` | 読み込んだモデルの破棄（`torch.cuda.empty_cache()` まで呼ぶ）。引数なし。Reload model で使う |
+| `/_clear_runtime_cache` | 読み込んだモデルの破棄（`torch.cuda.empty_cache()` まで呼ぶ）。引数なし。Clear cache で使う |
 
 ## 呼び出し手順（call API）
 

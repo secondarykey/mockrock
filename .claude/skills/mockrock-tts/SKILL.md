@@ -73,7 +73,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 ## Go ↔ フロントの契約
 
 - `VoiceService` の公開メソッド: `GetConfig` `SetConfig` `CheckServer` `ListPersons` `SavePerson`
-  `DeletePerson` `Generate` `StopGenerate` `IsRunning` `DeleteVoice` `ReloadModel` `StartServer` `StopServer`
+  `DeletePerson` `Generate` `StopGenerate` `IsRunning` `DeleteVoice` `ClearCache` `StartServer` `StopServer`
   `SyncServer` `GetServerStatus` `GetServerLog` `Select*`（ダイアログ）
 - イベント
 
@@ -99,7 +99,7 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   遅くなるのは、他のアプリ（軽いゲームでも）が VRAM を使い、NVIDIA ドライバがサーバの分を
   メインメモリに置いたとき（Sysmem Fallback。エラーにならず、実測で 17 秒 → 36〜90 秒）。
   サーバ起動後にゲームを始めても、ゲーム中にサーバを起動しても起きる。**他のアプリを終了しても戻らない**
-  （PyTorch が確保したメモリを持ち続けるため）。サーバの再起動か、入力欄の下の **Reload model**
+  （PyTorch が確保したメモリを持ち続けるため）。サーバの再起動か、入力欄の下の **Clear cache**
   （`_clear_runtime_cache` でモデルを破棄 → 次の生成で読み直し）で戻る。実測: 19.5 秒 → 読み直し 8.8 秒 → 2.5 秒。
   VRAM 全体の使用率は満杯の手前（87〜95%）で行き来するので目安にならない。
   他のアプリ（Blender など）も VRAM を使うので、普段の使い方（参照音声あり）でも共有メモリは約 1GB ある
@@ -108,7 +108,7 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   22% 以上なら普段よりあふれているとみなす。実測: 普段 16〜19%（約 20 秒）、ゲーム中 24〜35%（36〜90 秒）。
   合計は参照音声などで変わるので絶対量ではなく割合で見る（参照なしの短い台詞だと共有は約 80MB まで減る）。
   比べる相手を持たない（過去の最大値などを覚える方式は、覚えた値自体があふれた状態のことがあり不可）。
-  モデルが無いとき（Reload model 直後。専用 約 200MB に対し共有 約 80MB で約 30%）と読み込み中は
+  モデルが無いとき（Clear cache 直後。専用 約 200MB に対し共有 約 80MB で約 30%）と読み込み中は
   割合が大きく出るので、専用＋共有が 1GB 未満のときと、専用メモリが前回（2 秒前）から 64MB 超
   変わったときは判定しない（`Watch` は生成ごとに作り直す）。external のサーバにも効く
 - **他のプロセスとの取り合い**: GPU は時分割で共有されるので、他のプロセスが GPU を使い続けると
@@ -120,7 +120,7 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   一瞬の負荷（ビューポートの再描画など）を除くため 2 回続いたときだけ。原因のプロセス名も出す。
   Cycles の GPU レンダリング中の Blender は CPU を約 4% しか使わない（CPU では検出できない）
 - **遅かった理由をログに残す**: 生成ごとに `[mockrock] generate …`（サーバのメモリと最大の割合、他のプロセスの
-  GPU / CPU の最大）、警告時に `[mockrock] warning …`、Reload model で破棄前後のメモリを
+  GPU / CPU の最大）、警告時に `[mockrock] warning …`、Clear cache で破棄前後のメモリを
   サーバのコンソール（ServerDialog）に出す（`Server.Log`）。あふれが戻らないときはここを見る
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
