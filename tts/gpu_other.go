@@ -13,6 +13,8 @@ func processGPUMemory(pid uint32) (dedicated, shared uint64, luid string, ok boo
 	return 0, 0, "", false
 }
 
+func gpuDedicated() []gpuMem { return nil }
+
 type loadQuery struct{}
 
 func openLoadQuery() (*loadQuery, bool) { return nil, false }

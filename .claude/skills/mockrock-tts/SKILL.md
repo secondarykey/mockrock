@@ -80,7 +80,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | イベント | 発生元 | 内容 |
 |----------|--------|------|
 | `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,warnings,elapsedMs}}` または `{error}` |
-| `voice-warning` | 生成を遅くしているものを見つけた（種類ごとに 1 回の生成で最大 1 回） | `{kind: spill/gpu/cpu, process}` |
+| `voice-warning` | 生成を遅くしているものを見つけた（種類ごとに 1 回の生成で最大 1 回） | `{kind: spill/gpu/cpu, process, memory}`（memory は spill のとき process が持つ VRAM） |
 | `voice-server-log` | サーバ出力1行 | 文字列 |
 | `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |
 | `persons-changed` | 参照音声のパス更新 | なし（フロントは `ListPersons` し直す） |
@@ -119,6 +119,13 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   サーバ以外の 1 プロセスが、サーバと同じ GPU（LUID）を 50% 以上 → `gpu`、CPU 全体が 90% 以上 → `cpu`。
   一瞬の負荷（ビューポートの再描画など）を除くため 2 回続いたときだけ。原因のプロセス名も出す。
   Cycles の GPU レンダリング中の Blender は CPU を約 4% しか使わない（CPU では検出できない）
+- **Clear cache しても戻らないとき**: VRAM は先に確保した側が持ち続けるので、他のアプリが VRAM を
+  持ったままだと、読み直したモデルがまたあふれる（注意は正しい）。実例: Blender の 3D ビューポートが
+  Rendered だと Cycles がシーンを VRAM に載せたまま（1.4GB）で、GPU 全体 7.8 / 8.2GB。Blender を 1 つ閉じても
+  戻らず、ビューポートを Solid にしてから Clear cache で戻った（その後 Rendered に戻してもサーバは VRAM に残る）。
+  そのため spill の注意には、サーバと同じ GPU の VRAM を最も持っている他のアプリ（同名は合計、256MB 以上、
+  dwm・csrss は除く。dwm のカウンタは実際より大きく出る）を載せ、それを空けてから Clear cache するよう伝える。
+  保護されたプロセス（dwm など）は OpenProcess できないので、名前はプロセスのスナップショットから引く
 - **遅かった理由をログに残す**: 生成ごとに `[mockrock] generate …`（サーバのメモリと最大の割合、他のプロセスの
   GPU / CPU の最大）、警告時に `[mockrock] warning …`、Clear cache で破棄前後のメモリを
   サーバのコンソール（ServerDialog）に出す（`Server.Log`）。あふれが戻らないときはここを見る

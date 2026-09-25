@@ -120,6 +120,33 @@ func processGPUMemory(pid uint32) (dedicated, shared uint64, luid string, ok boo
 	return dedicated, shared, luid, true
 }
 
+// gpuDedicated は全プロセスの GPU ごとの専用メモリ（\GPU Process Memory(*)\Dedicated Usage）
+func gpuDedicated() []gpuMem {
+	query, ok := openQuery()
+	if !ok {
+		return nil
+	}
+	defer procPdhCloseQuery.Call(uintptr(query))
+	counters, ok := addCounters(query, `\GPU Process Memory(*)\Dedicated Usage`)
+	if !ok {
+		return nil
+	}
+	if r, _, _ := procPdhCollectQueryData.Call(uintptr(query)); r != 0 {
+		return nil
+	}
+	items, ok := counterArray(counters[0], pdhFmtLarge)
+	if !ok {
+		return nil
+	}
+	var list []gpuMem
+	for _, it := range items {
+		if pid, ok := instancePID(it.name); ok {
+			list = append(list, gpuMem{pid: pid, luid: instanceLUID(it.name), bytes: uint64(int64(it.bits))})
+		}
+	}
+	return list
+}
+
 // loadQuery は他のプロセスの負荷を読むために、生成中ずっと開いておくクエリ。
 // 使用率のカウンタは 2 回の収集の差から求めるので、同じクエリで収集し続ける
 type loadQuery struct {
@@ -214,7 +241,8 @@ func (q *loadQuery) collect() (loadSample, bool) {
 	return s, true
 }
 
-// processName はプロセスの実行ファイル名（拡張子なし）。分からなければ pid_<PID>
+// processName はプロセスの実行ファイル名（拡張子なし）。分からなければ pid_<PID>。
+// dwm など保護されたプロセスは開けないので、プロセス一覧（スナップショット）から探す
 func processName(pid uint32) string {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err == nil {
@@ -226,7 +254,27 @@ func processName(pid uint32) string {
 			return strings.TrimSuffix(base, filepath.Ext(base))
 		}
 	}
+	if name, ok := snapshotName(pid); ok {
+		return name
+	}
 	return fmt.Sprintf("pid_%d", pid)
+}
+
+func snapshotName(pid uint32) (string, bool) {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return "", false
+	}
+	defer windows.CloseHandle(snap)
+	var e windows.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		if e.ProcessID == pid {
+			base := windows.UTF16ToString(e.ExeFile[:])
+			return strings.TrimSuffix(base, filepath.Ext(base)), true
+		}
+	}
+	return "", false
 }
 
 // instancePID は pid_<PID>_... の PID

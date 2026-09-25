@@ -29,7 +29,23 @@ const (
 	CPUBusyPercent = 90
 	// busySamples 回続けて超えたときだけ警告する（ビューポートの再描画など一瞬の負荷は除く）
 	busySamples = 2
+	// gpuLogPercent 未満の他のプロセスの GPU 使用はログに出さない（画面の描画など）
+	gpuLogPercent = 10
 )
+
+// あふれたときに VRAM を持っている他のアプリも伝える（何を閉じれば・止めればよいか分かるように）。
+// VRAM は先に確保した側が持ち続ける。Blender の 3D ビューポートがレンダリング表示（Rendered）だと
+// Cycles がシーンを VRAM に載せたままにし（実測 1.4GB）、Clear cache してもモデルの読み直しで
+// またあふれる。ビューポートを Solid にしてから Clear cache すると戻り、その後 Rendered に戻しても
+// サーバのモデルは VRAM に残る（あとから確保した Blender の側があふれる）。
+const (
+	// vramReportMin に満たないアプリは原因として挙げない
+	vramReportMin = 256 << 20
+)
+
+// vramIgnore は VRAM を持っていても原因として挙げないプロセス。
+// dwm（画面の合成）はカウンタが実際より大きく出る（実測 8GB の GPU で 13GB）うえ、終了できない
+var vramIgnore = map[string]bool{"dwm": true, "csrss": true}
 
 const (
 	// loadingDelta を超えて専用メモリが前回から変わっていれば、モデルを読み込み中とみなす
@@ -46,10 +62,12 @@ const (
 	WarnCPU   = "cpu"   // CPU が使い切られている
 )
 
-// Warning は生成を遅くしているもの。Process は原因とみられるプロセス名（分かれば）
+// Warning は生成を遅くしているもの。Process は原因とみられるプロセス名（分かれば）。
+// Memory は spill のとき、そのプロセス（同名のものの合計）が持っている VRAM
 type Warning struct {
 	Kind    string `json:"kind"`
 	Process string `json:"process,omitempty"`
+	Memory  uint64 `json:"memory,omitempty"`
 }
 
 // Watch は 1 回の生成のあいだ、生成を遅くしているものがないかを調べる。
@@ -102,15 +120,16 @@ func (w *Watch) Check() []Warning {
 	pid, hasPID := listenerPID(w.port)
 
 	var found []Warning
-	add := func(kind, process string) {
-		if !w.warned[kind] {
-			w.warned[kind] = true
-			found = append(found, Warning{Kind: kind, Process: process})
+	add := func(warn Warning) {
+		if !w.warned[warn.Kind] {
+			w.warned[warn.Kind] = true
+			found = append(found, warn)
 		}
 	}
 
-	if hasPID && w.checkSpill(pid) {
-		add(WarnSpill, "")
+	if hasPID && !w.warned[WarnSpill] && w.checkSpill(pid) {
+		name, mem := topVRAM(pid, w.luid)
+		add(Warning{Kind: WarnSpill, Process: name, Memory: mem})
 	}
 
 	if w.load != nil {
@@ -121,7 +140,7 @@ func (w *Watch) Check() []Warning {
 			}
 			w.gpuRun = countRun(w.gpuRun, gpu >= GPUBusyPercent)
 			if w.gpuRun >= busySamples {
-				add(WarnGPU, gpuProc)
+				add(Warning{Kind: WarnGPU, Process: gpuProc})
 			}
 
 			cpuProc, cpuProcPercent := s.topCPU(pid)
@@ -130,7 +149,7 @@ func (w *Watch) Check() []Warning {
 			}
 			w.cpuRun = countRun(w.cpuRun, s.cpu >= CPUBusyPercent)
 			if w.cpuRun >= busySamples {
-				add(WarnCPU, cpuProc)
+				add(Warning{Kind: WarnCPU, Process: cpuProc})
 			}
 		}
 	}
@@ -164,7 +183,7 @@ func (w *Watch) Summary() string {
 	if w.dedicated+w.shared > 0 {
 		parts = append(parts, fmt.Sprintf("server %s, max %.0f%%", memoryText(w.dedicated, w.shared), 100*w.maxSpill))
 	}
-	if w.maxGPUProc != "" {
+	if w.maxGPU >= gpuLogPercent {
 		parts = append(parts, fmt.Sprintf("GPU by others max %.0f%% (%s)", w.maxGPU, w.maxGPUProc))
 	}
 	if w.maxCPU > 0 {
@@ -217,6 +236,40 @@ func memoryText(dedicated, shared uint64) string {
 		ratio = 100 * float64(shared) / float64(dedicated+shared)
 	}
 	return fmt.Sprintf("VRAM %s + shared %s (%.0f%%)", gib(dedicated), gib(shared), ratio)
+}
+
+// topVRAM はサーバ（exclude）以外で、サーバと同じ GPU の VRAM を最も持っているアプリの名前と量。
+// 同じ名前のプロセス（Blender を 2 つ開いているなど）は合計する。vramReportMin に満たなければ空
+func topVRAM(exclude uint32, luid string) (string, uint64) {
+	byName := map[string]uint64{}
+	for _, m := range gpuDedicated() {
+		if m.pid == exclude || m.pid == 0 || (luid != "" && m.luid != luid) {
+			continue
+		}
+		name := processName(m.pid)
+		if vramIgnore[strings.ToLower(name)] {
+			continue
+		}
+		byName[name] += m.bytes
+	}
+	var top string
+	var max uint64
+	for name, b := range byName {
+		if b > max {
+			top, max = name, b
+		}
+	}
+	if max < vramReportMin {
+		return "", 0
+	}
+	return top, max
+}
+
+// gpuMem はプロセス・GPU ごとの専用メモリ（VRAM）
+type gpuMem struct {
+	pid   uint32
+	luid  string
+	bytes uint64
 }
 
 func countRun(run int, over bool) int {

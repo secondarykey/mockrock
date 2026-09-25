@@ -13,12 +13,18 @@ import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 interface LoadWarning {
   kind: 'spill' | 'gpu' | 'cpu'
   process?: string
+  // spill のとき、process が持っている VRAM（バイト）
+  memory?: number
 }
 
 const warningMessage = (w: LoadWarning) => {
   switch (w.kind) {
     case 'spill':
-      return 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Clear cache may make it faster.'
+      // VRAM を持っている他のアプリが分かれば、それを空けてから Clear cache するよう伝える
+      // （空けずに Clear cache しても、読み直したモデルがまたあふれる）
+      return w.process && w.memory
+        ? `Part of the model is in system memory because GPU memory ran short (${w.process} uses ${(w.memory / 2 ** 30).toFixed(1)} GB). Generation may be slower than usual. Free GPU memory in ${w.process}, then Clear cache may make it faster.`
+        : 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Clear cache may make it faster.'
     case 'gpu':
       return `${w.process || 'Another application'} is using the GPU. Generation may be slower than usual until it finishes.`
     case 'cpu':

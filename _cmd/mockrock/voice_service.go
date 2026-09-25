@@ -401,8 +401,12 @@ func (s *VoiceService) watchLoad(ctx context.Context, port int, start time.Time)
 					break
 				}
 				found = append(found, warn)
+				who := warn.Process
+				if warn.Memory > 0 {
+					who += fmt.Sprintf(" VRAM %.2f GB", float64(warn.Memory)/(1<<30))
+				}
 				s.server.Log(fmt.Sprintf("[mockrock] warning %s %s at %.0f s: %s",
-					warn.Kind, warn.Process, time.Since(start).Seconds(), w.Summary()))
+					warn.Kind, who, time.Since(start).Seconds(), w.Summary()))
 				application.Get().Event.Emit("voice-warning", warn)
 			}
 			select {
