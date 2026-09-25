@@ -6,9 +6,9 @@
 		"0000": {
 			"ProductVersion": "0.2.2",
 			"CompanyName": "secondarykey",
-			"FileDescription": "mockrock - Audio transcription",
+			"FileDescription": "Mockrock - Audio transcription",
 			"LegalCopyright": "(c) 2026, secondarykey",
-			"ProductName": "mockrock",
+			"ProductName": "Mockrock",
 			"Comments": "Transcribes audio with whisper.cpp, splits videos into dialogue clips and generates speech with Irodori-TTS"
 		}
 	}

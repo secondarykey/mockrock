@@ -11,7 +11,7 @@
     !define INFO_COMPANYNAME "secondarykey"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "mockrock"
+    !define INFO_PRODUCTNAME "Mockrock"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.2.2"

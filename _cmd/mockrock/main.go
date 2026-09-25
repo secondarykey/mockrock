@@ -90,7 +90,7 @@ func main() {
 	sub, _ := fs.Sub(assets, "frontend/dist")
 
 	app := application.New(application.Options{
-		Name:        "mockrock",
+		Name:        "Mockrock",
 		Description: "Audio Transcription Tool",
 		Services: []application.Service{
 			application.NewService(fileSvc),
@@ -107,7 +107,7 @@ func main() {
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "mockrock " + ver,
+		Title:  "Mockrock " + ver,
 		Width:  1200,
 		Height: 800,
 		URL:    "/",

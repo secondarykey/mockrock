@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Project Overview
 
-**mockrock** is a desktop app (Wails v3) for transcribing audio files (OGG/Vorbis and WAV). It lists audio files in a directory, plays them in the browser view, and stores transcription text in a TSV list file. Batch auto-transcription is available via whisper.cpp. It can also split a video file into one WAV per line of dialogue, producing a directory the app can open directly.
+**Mockrock** is a desktop app (Wails v3) for transcribing audio files (OGG/Vorbis and WAV). It lists audio files in a directory, plays them in the browser view, and stores transcription text in a TSV list file. Batch auto-transcription is available via whisper.cpp. It can also split a video file into one WAV per line of dialogue, producing a directory the app can open directly.
 
 The former console REPL mode, web server mode, and transcribe CLI were superseded by the desktop app and removed (recoverable from git history, last present at tag-less commit `1e1a0bd` and earlier).
 
@@ -76,3 +76,5 @@ Things that are deliberate here:
 ## Language
 
 README and code comments are in Japanese. UI text is English.
+
+The product name is **Mockrock** (capitalized): window title, `application.Options.Name`, `<title>`, `productName` / `description` in `build/config.yml`, and prose in docs. Lowercase **mockrock** is the identifier form only: binary / process name, `APP_NAME`, `-name` / `-binaryname`, `productIdentifier`, the `%APPDATA%\mockrock` directory, localStorage keys, the `_cmd/mockrock` path. Do not rename identifiers when touching the display name — they carry user data and paths.

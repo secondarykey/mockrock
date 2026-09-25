@@ -6,9 +6,9 @@ version: '3'
 # This information is used to generate the build assets.
 info:
   companyName: "secondarykey" # The name of the company
-  productName: "mockrock" # The name of the application
+  productName: "Mockrock" # The name of the application
   productIdentifier: "com.github.secondarykey.mockrock" # The unique product identifier
-  description: "mockrock - Audio transcription" # ⚠️ Windows のタスクバー/タスクマネージャの表示名 (FileDescription)
+  description: "Mockrock - Audio transcription" # ⚠️ Windows のタスクバー/タスクマネージャの表示名 (FileDescription)
   copyright: "(c) 2026, secondarykey" # Copyright text
   comments: "Transcribes audio with whisper.cpp, splits videos into dialogue clips and generates speech with Irodori-TTS" # Comments
   version: "0.2.2" # The application version

@@ -10,7 +10,7 @@ version: "0.2.2"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "mockrock - Audio transcription"
+description: "Mockrock - Audio transcription"
 vendor: "secondarykey"
 homepage: "https://wails.io"
 license: "MIT"
