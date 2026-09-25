@@ -53,7 +53,7 @@ Project-specific skills live in `.claude/skills/` and are committed with the cod
 - `_cmd/mockrock/frontend/` — React + Vite. Generated bindings live in `frontend/bindings/` (gitignored; regenerate with `wails3 generate bindings -ts`); import via the `@bindings` alias.
   - TTS screen (toolbar tabs "List" / "TTS"; code says `voice`; `VoiceView` stays mounted once opened so its history survives tab switches): `VoiceView` + dialogs. App-wide playback volume lives in `volume.tsx`. Details: skill `mockrock-tts`.
 - `_cmd/mp4split.go` — thin CLI over `split` (flag parsing and console output only; no logic of its own).
-- `_cmd/version.go` — version propagation. `_cmd/mockrock/version` is the single source of truth; `go run _cmd/version.go [1.2.3 | -bump | -print]` rewrites `build/config.yml` and `frontend/package.json` to match (no args = resync). Run `wails3 update build-assets` afterwards for the platform info files.
+- `_cmd/version.go` — version propagation. `_cmd/mockrock/version` is the single source of truth; `go run _cmd/version.go [1.2.3 | -bump | -print]` rewrites `build/config.yml` and `frontend/package.json` to match (no args = resync). Afterwards regenerate the platform info files from `_cmd/mockrock`: `wails3 update build-assets -name "mockrock" -binaryname "mockrock" -config build/config.yml -dir build` — the flags are mandatory (they are not read from `config.yml`; a bare run expands them as empty strings). App name, company, copyright etc. live in the `info:` section of `build/config.yml`; `description` is what Windows shows in the taskbar / Task Manager.
 
 ### Key data flow
 
