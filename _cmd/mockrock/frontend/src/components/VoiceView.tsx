@@ -295,7 +295,13 @@ export default function VoiceView() {
             <span className={`server-dot ${server.state}`} />
             {SERVER_STATE_LABELS[server.state] ?? server.state}
           </span>
-          <button onClick={() => setServerDialog(true)}>Console...</button>
+          <button className="voice-console-btn" onClick={() => setServerDialog(true)} title="Console">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor"
+              strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+              <path d="M4.5 6l2 2-2 2M8.5 10.5h3" />
+            </svg>
+          </button>
           {server.reachable === 'ok' && (
             <button onClick={handleClearCache} disabled={running || clearing}
               title="Unload the model from the server. It is loaded again on the next generation, which recovers the speed after GPU memory ran short.">

@@ -1027,6 +1027,12 @@ audio {
   font-size: 13px;
 }
 
+.action-bar button.voice-console-btn {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+}
+
 .voice-server-toggle {
   margin-left: auto;
 }
