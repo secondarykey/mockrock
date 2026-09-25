@@ -1037,6 +1037,11 @@ audio {
   margin-left: auto;
 }
 
+/* サーバ画面（ServerDialog）の Stop と同じ見た目 */
+.action-bar button.voice-server-toggle.stop-btn {
+  border-color: #8b2252;
+}
+
 .server-dot {
   width: 8px;
   height: 8px;
