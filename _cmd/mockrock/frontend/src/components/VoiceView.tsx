@@ -287,18 +287,17 @@ export default function VoiceView() {
           )}
         </div>
 
-        {(running || status) && (
-          <div className="voice-status">
-            {running ? (
-              <>
-                <div className="progress-bar-container"><div className="progress-bar-fill indeterminate" /></div>
-                {gpuLow && <div className="voice-gpu-low">{GPU_LOW_MESSAGE}</div>}
-              </>
-            ) : (
-              <span>{status}</span>
-            )}
-          </div>
-        )}
+        {/* 表示の有無で上の入力欄が伸縮してボタンが動かないよう、常に同じ高さで置いておく */}
+        <div className="voice-status">
+          {running ? (
+            <>
+              <div className="progress-bar-container"><div className="progress-bar-fill indeterminate" /></div>
+              {gpuLow && <div className="voice-gpu-low">{GPU_LOW_MESSAGE}</div>}
+            </>
+          ) : (
+            status && <span>{status}</span>
+          )}
+        </div>
       </div>
 
       <div className="voice-history">

@@ -1058,8 +1058,12 @@ audio {
 }
 
 .voice-status {
-  min-height: 16px;
+  /* プログレスバー + GPU の注意 2 行ぶん。はみ出す長いエラーはスクロールさせる */
+  flex-shrink: 0;
+  height: 46px;
+  overflow-y: auto;
   font-size: 12px;
+  line-height: 16px;
   color: #e07a7a;
   word-break: break-all;
 }
