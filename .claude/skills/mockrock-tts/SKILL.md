@@ -3,7 +3,7 @@ name: mockrock-tts
 description: >
   mockrock の音声作成（TTS）機能の概要と実装地図。Irodori-TTS（Gradio）サーバとの通信、
   uv 経由のサーバ起動・停止とログ収集、人物（Person）と参照音声の管理（UUID v7・ハッシュによる
-  リネーム追跡）、生成結果の一覧（list.tsv）への追加・ごみ箱への削除、TTS 画面（ツールバーの TTS）の
+  リネーム追跡）、生成結果の一覧（list.tsv）への追加・ごみ箱への削除、TTS 画面（ツールバーの TTS タブ）の
   React 構成を扱う。mockrock の TTS / 音声作成 / Irodori / 人物 / 参照音声 / VoiceService /
   VoiceView / tts パッケージに触れる作業、生成速度の調査、Gradio の引数変更への追従を行うときは
   必ずこの Skill を参照すること。
@@ -11,7 +11,7 @@ description: >
 
 # mockrock TTS（音声作成）
 
-mockrock に後付けした音声合成機能。ツールバーの **TTS** で切り替える画面から、
+mockrock に後付けした音声合成機能。ツールバーの **TTS** タブの画面から、
 mockrock 側で管理する「人物」を選び、テキストとキャプションを指定して
 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバに音声を作らせる。
 作った音声は試聴し、必要なものを開いている一覧（`list.tsv`）へ追加する。
@@ -151,4 +151,4 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
 - 精度（fp32 / bf16）の選択。bf16 で `sample_rf` が約 4 割短くなった（音質は未確認）
 - Num Steps の指定（既定 40。20 で約半分の時間）
 - 起動後のモデル先読み（`/_describe_runtime` を呼ぶ）。初回だけ約 8 秒かかる
-- 生成履歴は画面を離れると消える（永続化していない）
+- 生成履歴はアプリを閉じると消える（永続化していない。タブの切り替えでは消えない）

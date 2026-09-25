@@ -173,7 +173,7 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 
 ## 音声作成（Irodori-TTS）
 
-ツールバーの **TTS** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。
+ツールバーの **TTS** タブの画面（もう一方の **List** タブが一覧画面）。タブを切り替えても生成結果は残る。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。
 
 画面は入力（左）と生成結果（右）だけで、人物とサーバの詳細はダイアログで扱います。サーバの設定はツールバーの ⚙（Settings）で行います。
 

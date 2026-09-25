@@ -44,6 +44,8 @@ function App() {
   const [dir, setDir] = useState<string>('')
   const [continuousMode, setContinuousMode] = useState(false)
   const [voiceMode, setVoiceMode] = useState(false)
+  // TTS タブは一度開いたら隠すだけにする（タブを行き来しても生成履歴を残すため）
+  const [voiceOpened, setVoiceOpened] = useState(false)
   const [autoPlayMode, setAutoPlayMode] = useState(false)
   const [loopGap, setLoopGap] = useState(2)
   const [sortKey, setSortKey] = useState<SortKey>('no')
@@ -306,15 +308,17 @@ function App() {
   return (
     <div className="app">
       <header className="toolbar">
-        <button onClick={() => setVoiceMode(v => !v)} disabled={continuousMode}
-          className={voiceMode ? 'active-mode-btn' : ''}>
-          TTS
-        </button>
+        <nav className="mode-tabs">
+          <button className={voiceMode ? '' : 'active'} onClick={() => setVoiceMode(false)}>List</button>
+          <button className={voiceMode ? 'active' : ''} disabled={continuousMode}
+            onClick={() => { setVoiceMode(true); setVoiceOpened(true) }}>TTS</button>
+        </nav>
         <MasterVolume />
         <button className="settings-btn" onClick={() => setSettingsOpen(true)} title="Settings">⚙</button>
       </header>
 
-      {voiceMode ? <VoiceView /> : (
+      {voiceOpened && <VoiceView active={voiceMode} />}
+      {!voiceMode && (
       <div className="main-content">
         {movieImportOpen && (
           <MovieImportDialog

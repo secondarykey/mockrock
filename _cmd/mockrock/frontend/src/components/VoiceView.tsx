@@ -78,7 +78,8 @@ const HistoryAudio = forwardRef<HTMLAudioElement, { src: string }>(({ src }, ref
 
 const PERSON_KEY = 'mockrock.voice.person'
 
-export default function VoiceView() {
+// active でないとき（List タブ）は隠すだけで、状態（生成履歴など）は残す
+export default function VoiceView({ active }: { active: boolean }) {
   const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '' })
   const [loaded, setLoaded] = useState(false)
   const server = useServer(config.host, config.port, loaded)
@@ -101,6 +102,8 @@ export default function VoiceView() {
 
   const pendingRef = useRef<{ text: string, personId: string, personName: string } | null>(null)
   const latestAudioRef = useRef<HTMLAudioElement>(null)
+  const activeRef = useRef(active)
+  activeRef.current = active
 
   const person = persons.find(p => p.id === personId)
 
@@ -141,7 +144,8 @@ export default function VoiceView() {
         personId: p?.personId ?? '',
         personName: p?.personName ?? '',
       }, ...prev])
-      setTimeout(() => latestAudioRef.current?.play(), 100)
+      // List タブを見ている間は鳴らさない（見えない所で再生が始まるため）
+      if (activeRef.current) setTimeout(() => latestAudioRef.current?.play(), 100)
     })
     // 参照音声のパスが Rename Files や生成時の引き当てで更新されたとき
     const offPersons = Events.On('persons-changed', () => { loadPersons() })
@@ -242,7 +246,7 @@ export default function VoiceView() {
   const serverBusy = server.state === 'starting' || server.state === 'syncing' || server.state === 'stopping'
 
   return (
-    <div className="main-content voice-view">
+    <div className={`main-content voice-view${active ? '' : ' voice-view-hidden'}`}>
       {personDialog && (
         <PersonDialog persons={persons} initialId={personId}
           onChanged={handlePersonsChanged} onClose={() => setPersonDialog(false)} />

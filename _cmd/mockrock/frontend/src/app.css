@@ -51,6 +51,40 @@ body {
   border-color: #7a5caa;
 }
 
+/* 画面の切り替えタブ（List / TTS）。下線がツールバーの下端に接するよう上下の余白を打ち消す */
+.mode-tabs {
+  display: flex;
+  align-self: stretch;
+  margin: -8px 0;
+}
+
+.toolbar .mode-tabs button {
+  padding: 0 18px;
+  background: transparent;
+  color: #999;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.toolbar .mode-tabs button:hover {
+  background: transparent;
+}
+
+.toolbar .mode-tabs button:hover:not(:disabled) {
+  background: #1b2a4e;
+  color: #e0e0e0;
+}
+
+.toolbar .mode-tabs button.active {
+  color: #e0e0e0;
+  border-bottom-color: #7a5caa;
+}
+
+.voice-view-hidden {
+  display: none;
+}
+
 /* 機能ごとの操作の行（一覧の上下・プレイヤーの下・TTS の入力欄の上下） */
 .action-bar {
   flex-shrink: 0;

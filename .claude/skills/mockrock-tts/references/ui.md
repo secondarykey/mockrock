@@ -2,7 +2,7 @@
 
 画面の方針: メイン領域は **入力（左）と生成結果（右）だけ**。人物の管理はダイアログ、サーバの設定は
 アプリ全体の設定画面（ツールバーの ⚙ → SettingsDialog の TTS Server）に逃がす（以前は設定類が画面の大半を占めて不評だった）。上のツールバーはアプリ全体のもの
-（TTS の切り替え・音量・設定）で、機能の操作は置かない（置いていたら不評だった。一覧画面も同じ方針で、
+（List / TTS のタブ・音量・設定）で、機能の操作は置かない（置いていたら不評だった。一覧画面も同じ方針で、
 操作は一覧の上下・プレイヤーの下に置く）。機能ごとの操作の行は共通の `.action-bar` で作る。
 操作説明は画面に書かない（ユーザ規約）。補足は `title` のツールチップのみ。
 
@@ -10,10 +10,10 @@
 
 ```
 App.tsx
- ├─ ツールバー: [TTS] トグル ─ <MasterVolume/> ─ ⚙（画面によらずこれだけ）
+ ├─ ツールバー: [List | TTS] タブ ─ <MasterVolume/> ─ ⚙（画面によらずこれだけ）
  ├─ SettingsDialog: Transcribe（whisper）/ Movie Import（ffmpeg）/ TTS Server（Host / Port / Irodori-TTS / uv /
  │    Extra / Output）。起動の設定は自前のサーバが止まっている間だけ変えられる
- └─ voiceMode ? <VoiceView/> : 一覧画面
+ └─ voiceMode で切り替え。VoiceView は一度開いたら隠すだけ（active=false で display:none）、一覧画面は List のときだけ描く
 
 VoiceView.tsx
  ├─ 左 .voice-compose（上から）
@@ -39,7 +39,8 @@ VoiceView.tsx
 
 ## 状態の持ち方
 
-- 生成結果の履歴は VoiceView の state のみ（一覧画面へ切り替えると消える）
+- 生成結果の履歴は VoiceView の state のみ。List タブへ切り替えても残る（VoiceView を隠すだけ）が、アプリを閉じると消える。
+  List タブを見ている間に生成が終わっても自動再生しない（見えない所で鳴るため）
 - 選択中の人物は `localStorage` の `mockrock.voice.person`
 - 人物ダイアログの未保存の変更は、閉じる・別の人物へ移るときに確認する
 - 新しく作った人物はメイン画面で自動的に選択する
