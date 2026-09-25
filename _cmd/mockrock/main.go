@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
@@ -106,11 +107,17 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "Mockrock " + ver,
 		Width:  1200,
 		Height: 800,
 		URL:    "/",
+	})
+
+	// 再アクティブ時の IME 復旧用（frontend/src/imeFocus.ts）。
+	// Windows では Common.WindowFocus は発火しないので Windows 固有のイベントを使う
+	win.OnWindowEvent(events.Windows.WindowSetFocus, func(*application.WindowEvent) {
+		app.Event.Emit("window-focus")
 	})
 
 	if err := app.Run(); err != nil {
