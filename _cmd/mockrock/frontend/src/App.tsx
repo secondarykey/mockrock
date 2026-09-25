@@ -7,6 +7,7 @@ import TranscribePanel from './components/TranscribePanel'
 import SplitPanel from './components/SplitPanel'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
+import ToolsDialog from './components/ToolsDialog'
 import { MasterVolume } from './volume'
 import './app.css'
 
@@ -48,6 +49,7 @@ function App() {
   const [sortKey, setSortKey] = useState<SortKey>('no')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [filterText, setFilterText] = useState('')
+  const [toolsOpen, setToolsOpen] = useState(false)
   const playerRef = useRef<PlayerHandle>(null)
 
   const filteredFiles = useMemo(() => {
@@ -312,6 +314,7 @@ function App() {
 
       {voiceMode ? <VoiceView /> : (
       <div className="main-content">
+        {toolsOpen && <ToolsDialog onClose={() => setToolsOpen(false)} />}
         <div className="left-panel">
           {/* 一覧の操作: 上に読み込み・絞り込み、下にファイルへの書き込み */}
           <div className="action-bar list-bar">
@@ -397,13 +400,14 @@ function App() {
                 fileCount={files.length}
                 selectedIndex={selectedIndex}
                 onSelectIndex={handleTranscribeSelectIndex}
+                onOpenTools={() => setToolsOpen(true)}
                 onTranscribeComplete={() => {
                   FileService.GetFiles().then((result: any) => {
                     if (result) setFiles(result)
                   })
                 }}
               />
-              <SplitPanel onComplete={openDirectory} />
+              <SplitPanel onComplete={openDirectory} onOpenTools={() => setToolsOpen(true)} />
             </>
           )}
         </div>

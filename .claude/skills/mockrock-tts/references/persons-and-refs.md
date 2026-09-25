@@ -11,7 +11,7 @@
 | `refWavs` | 参照音声 `[{path, hash, size}]`。指定するとその声に寄せる |
 | `created` / `updated` | Go 側で付ける。**フロントからは送らない**（空文字は `time.Time` に変換できず失敗する。`toPayload` で除いている） |
 
-`PersonStore`（`persons.json`）は一時ファイル経由で書き換える。`List` / `Get` は `RefWavs` まで複製して返す
+`PersonStore` はファイルを持たず、変更のたびに渡された `save`（アプリでは `settings.json` の `persons` へ書く。一時ファイル経由）を呼ぶ。`List` / `Get` は `RefWavs` まで複製して返す
 （呼び出し側での変更がストアへ漏れないように）。
 
 ## 参照音声とリネーム追跡

@@ -1,18 +1,17 @@
 import { useState, useEffect } from 'react'
 import { Events } from '@wailsio/runtime'
 import * as TranscribeService from '@bindings/transcribeservice.js'
+import { toolsReady } from './ToolsDialog'
 
 interface Props {
   fileCount: number
   selectedIndex: number
   onTranscribeComplete: () => void
   onSelectIndex: (index: number) => void
+  onOpenTools: () => void
 }
 
-export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex }: Props) {
-  const [whisper, setWhisper] = useState('whisper-cli')
-  const [model, setModel] = useState('')
-  const [lang, setLang] = useState('ja')
+export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenTools }: Props) {
   const [running, setRunning] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [total, setTotal] = useState(0)
@@ -20,16 +19,7 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
   const [currentFile, setCurrentFile] = useState('')
   const [status, setStatus] = useState('')
 
-  const [loaded, setLoaded] = useState(false)
-
   useEffect(() => {
-    TranscribeService.GetConfig().then((cfg: any) => {
-      setWhisper(cfg.whisper)
-      setModel(cfg.model)
-      setLang(cfg.lang)
-      setLoaded(true)
-    })
-
     Events.On('transcribe-progress', (event: any) => {
       const d = event.data
       setCurrentIndex(d.index)
@@ -55,32 +45,12 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
     })
   }, [])
 
-  // Movie Split も同じ whisper 設定を使うため、変更のたびにGo側へ反映する
-  useEffect(() => {
-    if (!loaded) return
-    TranscribeService.SetConfig({ whisper, model, lang })
-  }, [loaded, whisper, model, lang])
-
-  const handleSelectModel = async () => {
-    try {
-      const path = await TranscribeService.SelectModelFile()
-      if (path) setModel(path as string)
-    } catch (e) {
-      console.error(e)
-    }
-  }
-
-  const handleSelectWhisper = async () => {
-    try {
-      const path = await TranscribeService.SelectWhisperBinary()
-      if (path) setWhisper(path as string)
-    } catch (e) {
-      console.error(e)
-    }
-  }
-
+  // 設定（Tools）が済んでいなければ、先に設定を開く
   const handleTranscribe = async () => {
-    await TranscribeService.SetConfig({ whisper, model, lang })
+    if (!(await toolsReady())) {
+      onOpenTools()
+      return
+    }
     const start = selectedIndex >= 0 ? selectedIndex : 0
     setRunning(true)
     setStartFrom(start)
@@ -106,27 +76,9 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
 
   return (
     <div className="transcribe-panel">
-      <h3>Whisper Settings</h3>
-
-      <div className="form-row">
-        <label>Whisper CLI:</label>
-        <div className="input-with-btn">
-          <input value={whisper} onChange={e => setWhisper(e.target.value)} />
-          <button onClick={handleSelectWhisper}>...</button>
-        </div>
-      </div>
-
-      <div className="form-row">
-        <label>Model:</label>
-        <div className="input-with-btn">
-          <input value={model} onChange={e => setModel(e.target.value)} placeholder="Path to .bin model file" />
-          <button onClick={handleSelectModel}>...</button>
-        </div>
-      </div>
-
-      <div className="form-row">
-        <label>Language:</label>
-        <input value={lang} onChange={e => setLang(e.target.value)} style={{ width: '80px' }} />
+      <div className="panel-head">
+        <h3>Transcribe</h3>
+        <button className="panel-head-btn" onClick={onOpenTools} title="Tools (whisper.cpp / ffmpeg)">⚙</button>
       </div>
 
       <div className="transcribe-actions">
@@ -137,7 +89,7 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
         ) : (
           <button
             onClick={handleTranscribe}
-            disabled={fileCount === 0 || !model}
+            disabled={fileCount === 0}
           >
             {selectedIndex >= 0 ? `Transcribe from #${selectedIndex + 1}` : 'Transcribe All'}
           </button>

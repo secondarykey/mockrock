@@ -31,7 +31,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 ```
 [VoiceView (React)] ──bindings──> [VoiceService (Go)] ──> tts.Client ──HTTP──> Irodori-TTS (Gradio)
       │                                     │                                  ▲
-      │  PersonDialog / ServerDialog        ├─> tts.PersonStore (persons.json)  │
+      │  PersonDialog / ServerDialog        ├─> tts.PersonStore (settings.json)  │
       │  RefPicker（一覧から参照音声）      ├─> tts.Server ──uv run──────────────┘
       │                                     │     （Job Object で子孫ごと管理）
       └─ FileService.AddFile ────────────── └─> FileService（一覧・配信許可・Rename 通知）
@@ -46,7 +46,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `tts/gpu*.go` | `SpillWatch`（生成中にサーバのメモリがメインメモリへあふれているかを判定。Windows のみ） |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
-| `_cmd/mockrock/voice_service.go` | Wails サービス。設定（voice.json）、人物 CRUD、生成、削除、サーバ操作 |
+| `_cmd/mockrock/voice_service.go` | Wails サービス。設定（settings.json の voice）、人物 CRUD、生成、削除、サーバ操作 |
 | `_cmd/mockrock/refwav.go` | 参照音声のハッシュ補完・引き当て直し・Rename Files の反映 |
 | `_cmd/mockrock/trash_*.go` | ごみ箱へ移す（Windows は `SHFileOperationW`） |
 | `_cmd/mockrock/file_service.go` | `AddFile`（一覧へ追加）、`mediaURL`（配信許可）、`pathByHash`、`onRenamed` |
@@ -58,10 +58,13 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 ## 保存データ（`%APPDATA%\mockrock\`）
 
-| ファイル | 内容 |
+設定はアプリ全体で `settings.json` の 1 ファイル（`_cmd/mockrock/settings.go`）。TTS が使うのは次のセクション。
+以前の `persons.json` / `voice.json` は、`settings.json` が無いときに取り込んで `.bak` に改名する。
+
+| 場所 | 内容 |
 |----------|------|
-| `persons.json` | 人物の配列。`refWavs` は `{path, hash, size}`（旧形式はパス文字列で、読み込み時に変換・起動時にハッシュ補完） |
-| `voice.json` | `host` / `port` / `outDir` / `serverDir` / `uv` / `syncExtra`。変更時のみ書き込む（初回は存在しない） |
+| `settings.json` の `persons` | 人物の配列。`refWavs` は `{path, hash, size}`（旧形式はパス文字列で、読み込み時に変換・起動時にハッシュ補完） |
+| `settings.json` の `voice` | `host` / `port` / `outDir` / `serverDir` / `uv` / `syncExtra`。変更時のみ書き込む（初回は存在しない） |
 | `voices\` | 生成した WAV の既定の出力先。`YYYYMMDD_HHMMSSmmm_人物_台詞.wav` |
 
 ブラウザ側 `localStorage`: `mockrock.volume`（マスタ音量）、`mockrock.voice.person`（選択中の人物）。
