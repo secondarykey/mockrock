@@ -79,7 +79,8 @@ const HistoryAudio = forwardRef<HTMLAudioElement, { src: string }>(({ src }, ref
 const PERSON_KEY = 'mockrock.voice.person'
 
 // active でないとき（List タブ）は隠すだけで、状態（生成履歴など）は残す
-export default function VoiceView({ active }: { active: boolean }) {
+// listDir は開いている一覧のディレクトリ（未オープンなら空）。一覧への追加先になる
+export default function VoiceView({ active, listDir }: { active: boolean, listDir: string }) {
   const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '' })
   const [loaded, setLoaded] = useState(false)
   const server = useServer(config.host, config.port, loaded)
@@ -95,7 +96,6 @@ export default function VoiceView({ active }: { active: boolean }) {
   const [warnings, setWarnings] = useState<LoadWarning[]>([])
   const [clearing, setClearing] = useState(false)
   const [history, setHistory] = useState<Generated[]>([])
-  const [listDir, setListDir] = useState('')
 
   const [personDialog, setPersonDialog] = useState(false)
   const [serverDialog, setServerDialog] = useState(false)
@@ -119,7 +119,6 @@ export default function VoiceView({ active }: { active: boolean }) {
       setLoaded(true)
     })
     VoiceService.IsRunning().then(r => setRunning(r))
-    FileService.GetDir().then(d => setListDir(d as string))
     loadPersons().then(list => {
       let saved = ''
       try { saved = localStorage.getItem(PERSON_KEY) ?? '' } catch { /* 無視 */ }

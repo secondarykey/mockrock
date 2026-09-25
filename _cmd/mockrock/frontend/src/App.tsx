@@ -317,7 +317,7 @@ function App() {
         <button className="settings-btn" onClick={() => setSettingsOpen(true)} title="Settings">⚙</button>
       </header>
 
-      {voiceOpened && <VoiceView active={voiceMode} />}
+      {voiceOpened && <VoiceView active={voiceMode} listDir={dir} />}
       {!voiceMode && (
       <div className="main-content">
         {movieImportOpen && (
