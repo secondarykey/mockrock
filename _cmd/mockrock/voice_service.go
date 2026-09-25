@@ -165,6 +165,29 @@ func (s *VoiceService) GetServerStatus() ServerStatus {
 	return ServerStatus{State: s.server.State()}
 }
 
+// ServerInfo はサーバ画面に出すサーバの情報
+type ServerInfo struct {
+	URL   string `json:"url"`
+	Dir   string `json:"dir"`
+	Model string `json:"model"`
+	// Process は設定のポートで待ち受けているプロセス（見つからなければ nil）。external のサーバも含む
+	Process *tts.ProcessInfo `json:"process"`
+}
+
+// GetServerInfo はサーバ画面の表示用に、接続先・モデルと待ち受けているプロセスの状態を返す
+func (s *VoiceService) GetServerInfo() ServerInfo {
+	cfg := s.GetConfig()
+	info := ServerInfo{
+		URL:   s.serverConfig().URL(),
+		Dir:   cfg.ServerDir,
+		Model: fmt.Sprintf("%s (%s, %s)", tts.Model, tts.Device, tts.Precision),
+	}
+	if p, ok := tts.LookupProcess(cfg.Port); ok {
+		info.Process = &p
+	}
+	return info
+}
+
 func (s *VoiceService) GetServerLog() []string {
 	return s.server.Logs()
 }

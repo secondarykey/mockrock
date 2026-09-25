@@ -177,6 +177,27 @@ func (w *Watch) Summary() string {
 	return strings.Join(parts, ", ")
 }
 
+// ProcessInfo は port で待ち受けているサーバのプロセスと GPU メモリ（表示用）
+type ProcessInfo struct {
+	PID       uint32 `json:"pid"`
+	Name      string `json:"name"`
+	Dedicated uint64 `json:"dedicated"`
+	Shared    uint64 `json:"shared"`
+	// HasMemory は GPU メモリが読めたか（GPU を使う前や Windows 以外では false）
+	HasMemory bool `json:"hasMemory"`
+}
+
+// LookupProcess は port で待ち受けているプロセスを調べる。見つからなければ false
+func LookupProcess(port int) (ProcessInfo, bool) {
+	pid, ok := listenerPID(port)
+	if !ok {
+		return ProcessInfo{}, false
+	}
+	info := ProcessInfo{PID: pid, Name: processName(pid)}
+	info.Dedicated, info.Shared, _, info.HasMemory = processGPUMemory(pid)
+	return info, true
+}
+
 // MemorySummary は port で待ち受けているサーバの GPU メモリをログ用の文字列にする
 func MemorySummary(port int) string {
 	pid, ok := listenerPID(port)

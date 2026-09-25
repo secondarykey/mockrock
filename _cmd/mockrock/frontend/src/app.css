@@ -1498,6 +1498,32 @@ audio {
   cursor: default;
 }
 
+.server-info {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid #0f3460;
+  font-size: 12px;
+}
+
+.server-info dt {
+  color: #888;
+}
+
+.server-info dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.server-info-spill {
+  color: #d9b35c;
+}
+
 .server-log {
   flex: 1;
   min-width: 0;

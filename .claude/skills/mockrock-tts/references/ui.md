@@ -25,7 +25,8 @@ VoiceView.tsx
  ├─ 右 .voice-history: 生成結果カード（波形 + 再生・seed・生成時間・負荷の注意（GPU memory low / GPU busy / CPU busy）・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）
- └─ ServerDialog: 状態、Start/Stop/Sync、エラー、ログ（コンソール）。設定は持たない
+ └─ ServerDialog: 状態、Start/Stop/Sync、エラー、サーバの情報（URL・ディレクトリ・モデル・待ち受けているプロセス・
+      GPU メモリ。開いている間 2 秒ごとに GetServerInfo）、ログ（コンソール）。設定は持たない
 ```
 
 - `useServer(host, port, ready)`: `voice-server-*` を購読し、状態・ログ・到達確認をまとめる。

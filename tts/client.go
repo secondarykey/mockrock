@@ -29,6 +29,13 @@ const (
 	DefaultServer = "http://127.0.0.1:7861/"
 )
 
+// 生成に使うモデルと実行環境（固定）。GPU が足りなくても CPU には落とさない
+const (
+	Model     = "Aratako/Irodori-TTS-v4.1-Small"
+	Device    = "cuda"
+	Precision = "fp32"
+)
+
 // ServerURL はホストとポートから API の URL を組み立てる
 func ServerURL(host string, port int) string {
 	host = strings.TrimSpace(host)
@@ -117,7 +124,7 @@ func (c *Client) Generate(ctx context.Context, req Request) (*Result, error) {
 
 	// /_run_generation の引数順（/gradio_api/info で確認できる）
 	data := []any{
-		"Aratako/Irodori-TTS-v4.1-Small", "cuda", "fp32", "cuda", "fp32",
+		Model, Device, Precision, Device, Precision,
 		req.Text,
 		req.Caption,
 		refs,
