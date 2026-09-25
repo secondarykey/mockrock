@@ -29,17 +29,36 @@ version: '3'
 
 vars:
   DEPLOY_DEST: '{{.DEPLOY_DEST | default "D:/Program Files/mockrock"}}'
+  # build-info と wails3 build が書き換える Git 管理下のファイル（_cmd/mockrock からの相対パス）
+  BUILD_INFO_FILES: >-
+    version
+    build/config.yml
+    build/darwin/Info.plist
+    build/darwin/Info.dev.plist
+    build/darwin/icons.icns
+    build/linux/desktop
+    build/linux/nfpm/nfpm.yaml
+    build/windows/info.json
+    build/windows/icon.ico
+    build/windows/nsis/wails_tools.nsh
+    build/windows/wails.exe.manifest
+    frontend/package.json
+    frontend/package-lock.json
 
 tasks:
   deploy:
     desc: Deploy built files locally.
     cmds:
-      # 未起動時は powershell.exe が exit 1 を返すので ignore_error で無視する
+      # 起動中の exe は上書きできないので先に終了させる。
+      # 未起動時は Get-Process が失敗し powershell.exe が exit 1 を返すので
+      # ignore_error で無視する（起動していないのは正常な状態）。
       - cmd: powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
         ignore_error: true
       # CI でビルドしないので、バージョンやアプリ情報はここで反映してから焼き込む
       - task: build-info
       - wails3 build
+      # ビルドが通ってからコミットする（build 中の npm install が package-lock.json を揃えるので、それも含める）
+      - task: commit-build-info
       - powershell -Command "New-Item -ItemType Directory -Force -Path '{{.DEPLOY_DEST}}' | Out-Null"
       - powershell -Command "Copy-Item -Path bin/* -Destination '{{.DEPLOY_DEST}}' -Recurse -Force"
 
@@ -47,15 +66,30 @@ tasks:
     desc: Propagate version and app info to the build assets.
     cmds:
       - task: sync-version
-      # -name / -binaryname は config.yml から読まれず、省略すると空で展開される
+      # -name / -binaryname は config.yml から読まれず、省略すると空で展開される。
+      # -binaryname は Taskfile.yml の APP_NAME と一致させる。
       - wails3 update build-assets -name "{{.APP_NAME}}" -binaryname "{{.APP_NAME}}" -config build/config.yml -dir build
 
-  # version.go はリポジトリルートからの相対パスで書かれている
+  # version ファイル（唯一の正）を config.yml / package.json に反映する。
+  # version.go はリポジトリルートからの相対パスで書かれている。
   sync-version:
     internal: true
     dir: ../..
     cmds:
       - go run _cmd/version.go
+
+  # ビルド情報のファイルに変更があればそれだけをコミットする。
+  # パスを指定した git commit はそのファイルだけを対象にするので、
+  # 作業中の他の変更（ステージ済みのものも含む）は巻き込まない。変更が無ければ何もしない。
+  commit-build-info:
+    internal: true
+    cmds:
+      - |
+        if git diff --quiet HEAD -- {{.BUILD_INFO_FILES}}; then
+          echo "build info: no changes"
+        else
+          git commit -m "chore: Mockrock $(< version) のビルド情報を反映する" -m "Glory to mankind." -- {{.BUILD_INFO_FILES}}
+        fi
 ```
 
 ```
@@ -64,7 +98,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 wails3 task local:build-info                      # ビルド情報の反映だけ行う
 ```
 
-`local:deploy` はビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。バージョンを上げるときは `go run _cmd/version.go -bump` などで `version` を書き換え、deploy 後に変わったファイルをコミットしてください。
+`local:deploy` はビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。ビルドが通ったら、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします（他の作業中の変更は巻き込みません。変更が無ければコミットしません）。バージョンを上げるときは `go run _cmd/version.go -bump` などで `version` を書き換えてから deploy してください。
 
 ファイルが無い環境では `local:deploy` が現れないだけで、他のタスクには影響しません（`optional: true` な include）。
 
