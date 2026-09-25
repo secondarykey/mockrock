@@ -22,7 +22,7 @@ VoiceView.tsx
  │    ├─ .voice-status: プログレスバー・GPU 注意・エラー。表示の有無で Generate が動かないよう常に固定の高さ
  │    └─ サーバ状態（押すと ServerDialog）、Reload model（サーバに到達できるときだけ。
  │         モデルを破棄して次の生成で読み直す）、Start/Stop
- ├─ 右 .voice-history: 生成結果カード（再生・seed・生成時間・GPU 注意・Keep seed・Add to list・×）
+ ├─ 右 .voice-history: 生成結果カード（波形 + 再生・seed・生成時間・GPU 注意・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）
  └─ ServerDialog: 状態、Start/Stop/Sync、エラー、ログ（コンソール）。設定は持たない
