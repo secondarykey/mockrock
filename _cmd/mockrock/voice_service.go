@@ -211,11 +211,13 @@ func (s *VoiceService) GetConfig() VoiceConfig {
 	return s.config
 }
 
-// CheckServer はサーバに接続できるかを確認する
-func (s *VoiceService) CheckServer() error {
+// CheckServer はサーバに接続できるかを返す。
+// 届かないのは「起動していない」という状態なので error にしない
+// （error を返すと Wails が呼び出しの失敗として標準出力に書き、届かない間の定期確認のたびに出る）
+func (s *VoiceService) CheckServer() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return tts.NewClient(s.serverConfig().URL()).Ping(ctx)
+	return tts.NewClient(s.serverConfig().URL()).Ping(ctx) == nil
 }
 
 // ClearCache はサーバに読み込み済みのモデルを破棄させる（Irodori-TTS の _clear_runtime_cache）。次の生成で読み込み直す。

@@ -31,6 +31,9 @@ VoiceView.tsx
 
 - `useServer(host, port, ready)`: `voice-server-*` を購読し、状態・ログ・到達確認をまとめる。
   入力欄の下のサーバ操作と ServerDialog で共有するため VoiceView で 1 回だけ使う
+  到達確認の `CheckServer` は bool を返す。届かないのは「起動していない」状態でエラーではなく、
+  error で返すと Wails が呼び出しの失敗として標準出力に書く（届かない間の 3 秒ごとの確認のたびに出ていた）。
+  定期的に呼ぶバインディングは、ありうる状態を error にしないこと
 - `Modal`: 開いた順にスタックを持ち、Esc は最前面だけが受け取る（RefPicker を PersonDialog の上に重ねるため）
 - `voice.ts`: `Person` / `RefWav` / `VoiceConfig` の型、`toPayload`（created/updated を除く）
 - 設定（`VoiceConfig`）は SettingsDialog が丸ごと state に持ち、変わるたびに `SetConfig` で保存する。

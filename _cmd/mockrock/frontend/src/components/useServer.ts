@@ -55,7 +55,7 @@ export function useServer(host: string, port: number, ready: boolean): ServerHan
     if (!ready || !port) return
     const t = setTimeout(() => {
       VoiceService.CheckServer()
-        .then(() => setReachable('ok'))
+        .then(ok => setReachable(ok ? 'ok' : 'ng'))
         .catch(() => setReachable('ng'))
     }, 400)
     return () => clearTimeout(t)
@@ -65,7 +65,7 @@ export function useServer(host: string, port: number, ready: boolean): ServerHan
   useEffect(() => {
     if (!ready || !port || reachable !== 'ng') return
     const t = setInterval(() => {
-      VoiceService.CheckServer().then(() => setReachable('ok')).catch(() => {})
+      VoiceService.CheckServer().then(ok => { if (ok) setReachable('ok') }).catch(() => {})
     }, 3000)
     return () => clearInterval(t)
   }, [ready, host, port, reachable])
