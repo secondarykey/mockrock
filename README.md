@@ -59,6 +59,7 @@ tasks:
       - wails3 build
       # ビルドが通ってからコミットする（build 中の npm install が package-lock.json を揃えるので、それも含める）
       - task: commit-build-info
+      - task: tag-version
       - powershell -Command "New-Item -ItemType Directory -Force -Path '{{.DEPLOY_DEST}}' | Out-Null"
       - powershell -Command "Copy-Item -Path bin/* -Destination '{{.DEPLOY_DEST}}' -Recurse -Force"
 
@@ -90,6 +91,19 @@ tasks:
         else
           git commit -m "chore: Mockrock $(< version) のビルド情報を反映する" -m "Glory to mankind." -- {{.BUILD_INFO_FILES}}
         fi
+
+  # ビルドした HEAD に v + バージョンのタグを打つ。
+  # 同じバージョンで再 deploy したときは、最初に打ったタグを動かさない。
+  tag-version:
+    internal: true
+    cmds:
+      - |
+        tag="v$(< version)"
+        if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+          echo "tag $tag already exists at $(git rev-parse --short "$tag^{commit}")"
+        else
+          git tag "$tag" && echo "tagged $tag at $(git rev-parse --short HEAD)"
+        fi
 ```
 
 ```
@@ -98,7 +112,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 wails3 task local:build-info                      # ビルド情報の反映だけ行う
 ```
 
-`local:deploy` はビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。ビルドが通ったら、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします（他の作業中の変更は巻き込みません。変更が無ければコミットしません）。バージョンを上げるときは `go run _cmd/version.go -bump` などで `version` を書き換えてから deploy してください。
+`local:deploy` はビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。ビルドが通ったら、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします（他の作業中の変更は巻き込みません。変更が無ければコミットしません）。続けて HEAD に `v` + バージョンのタグ（例 `v0.2.3`）を打ちます。同じタグがすでにあれば動かしません。push はしません。バージョンを上げるときは `go run _cmd/version.go -bump` などで `version` を書き換えてから deploy してください。
 
 ファイルが無い環境では `local:deploy` が現れないだけで、他のタスクには影響しません（`optional: true` な include）。
 
