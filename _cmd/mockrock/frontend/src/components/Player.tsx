@@ -1,5 +1,6 @@
 import { useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
 import { useVolume } from '../volume'
+import Waveform from './Waveform'
 
 interface Props {
   url: string
@@ -109,6 +110,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
   return (
     <div className="player">
       <div className="player-filename">{fileName}</div>
+      <Waveform url={url} audioRef={audioRef} />
       <audio ref={audioRef} controls src={url} crossOrigin="anonymous" style={{ width: '100%' }}
         onVolumeChange={e => setVolume(e.currentTarget.volume)} />
       {children}
