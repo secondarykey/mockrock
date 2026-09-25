@@ -53,15 +53,15 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 上のツールバーは **TTS** の切り替えと音量だけ。その他の操作は機能ごとの場所に置いています。
 
-- **一覧の上** — Open Directory、Refresh、開いているディレクトリ、Search
+- **一覧の上** — Open Directory、Movie Import、Refresh、開いているディレクトリ、Search
 - **一覧の下** — Rename Files、Save
 - **プレイヤーの下** — Auto Play、Continuous Input
-- **右パネル** — 文字起こし（Transcribe）、Movie Split。見出しの ⚙ で外部ツールの設定（Tools）を開く
+- **右パネル** — 文字起こし（Transcribe）。見出しの ⚙ で外部ツールの設定（Tools）を開く
 
 - **Open Directory** — `list.tsv` を読み込み、ファイルシステムと自動照合（リネームはハッシュで追跡し、文字起こし済みの値を引き継ぐ）
 - **Refresh** — ファイルの追加・削除・リネームを再取り込み。新規・欠落の件数を一覧の上に表示。欠落ファイルがある場合は自動保存されず、次に保存するまで TSV に記録が残る
 - **自動保存** — テキスト編集・お気に入り・文字起こし結果は操作ごとに保存される（Save ボタンは手動保存用に残置）
-- **Movie Split** — 動画から台詞区間を WAV として切り出す。完了後はその出力先を自動で開く（詳細は「[動画からの台詞切り出し](#動画からの台詞切り出し)」）
+- **Movie Import** — 動画から台詞区間を WAV として切り出して取り込む。ダイアログで動画と出力先を選び、完了するとダイアログを閉じて出力先を Open Directory と同じように開く（詳細は「[動画からの台詞切り出し](#動画からの台詞切り出し)」）
 - **Rename Files** — 文字起こしテキストを元に `00001_テキスト.拡張子` 形式へ一括リネーム（拡張子は元のまま。誤操作防止のため2度押しで確定。Windows で使えない文字は `_` に置換）
 - **TTS** — Irodori-TTS で人物ごとに音声を作成する（詳細は「[音声作成](#音声作成irodori-tts)」）
 - **マスタ音量** — ツールバー右端の音量がアプリ内のすべての再生（一覧・音声作成の履歴・参照音声の試聴）に効く。各プレイヤーで変えてもマスタに反映され、次回起動時も保持される
@@ -69,7 +69,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 ### 外部ツール
 
-パスは右パネルの見出しの ⚙ から開く **Tools** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Split Movie を押すと Tools が開きます。
+パスは右パネル（Transcribe）の見出しの ⚙ から開く **Tools** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Movie Import の Import を押すと Tools が開きます。
 
 1. **whisper.cpp CLI バイナリ**
    - https://github.com/ggml-org/whisper.cpp/releases から Windows 用をダウンロード
@@ -97,7 +97,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 | セクション | 内容 |
 |------------|------|
 | `transcribe` | whisper.cpp の CLI・モデル・言語（Tools） |
-| `split` | ffmpeg（Tools）と Movie Split のオプション |
+| `split` | ffmpeg（Tools）と Movie Import のオプション |
 | `voice` | 音声作成のサーバ設定・出力先 |
 | `persons` | 音声作成の人物 |
 
@@ -115,7 +115,7 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 動画の音声を ffmpeg で取り出し、whisper のタイムスタンプ付き結果から台詞区間を検出して、区間ごとに WAV を書き出します。あわせて `list.tsv` も出力するため、そのままアプリで開けます。
 
-アプリの **Movie Split**（右パネル）と CLI の `_cmd/mp4split.go` は同じ処理（`split` パッケージ）を使うので、結果は同一です。
+アプリの **Movie Import**（一覧の上）と CLI の `_cmd/mp4split.go` は同じ処理（`split` パッケージ）を使うので、結果は同一です。
 
 ### 出力
 

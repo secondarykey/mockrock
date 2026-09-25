@@ -651,8 +651,26 @@ audio {
 }
 
 /* Movie Split */
-.split-panel {
-  border-top: 1px solid #333;
+.movie-import-dialog {
+  width: min(520px, 92vw);
+}
+
+.movie-import-body {
+  padding: 16px;
+}
+
+.movie-import-progress {
+  margin-top: 16px;
+}
+
+.movie-import-progress .progress-info {
+  min-height: 16px;
+}
+
+.movie-import-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .split-numbers {

@@ -4,7 +4,7 @@ import * as FileService from '@bindings/fileservice.js'
 import FileList, { SortKey, SortDir } from './components/FileList'
 import Player, { PlayerHandle } from './components/Player'
 import TranscribePanel from './components/TranscribePanel'
-import SplitPanel from './components/SplitPanel'
+import MovieImportDialog from './components/MovieImportDialog'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
 import ToolsDialog from './components/ToolsDialog'
@@ -50,6 +50,7 @@ function App() {
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [filterText, setFilterText] = useState('')
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [movieImportOpen, setMovieImportOpen] = useState(false)
   const playerRef = useRef<PlayerHandle>(null)
 
   const filteredFiles = useMemo(() => {
@@ -314,11 +315,20 @@ function App() {
 
       {voiceMode ? <VoiceView /> : (
       <div className="main-content">
+        {movieImportOpen && (
+          <MovieImportDialog
+            onImported={outDir => { setMovieImportOpen(false); openDirectory(outDir) }}
+            onOpenTools={() => setToolsOpen(true)}
+            onClose={() => setMovieImportOpen(false)}
+          />
+        )}
+        {/* Movie Import から開くこともあるので、その上に重なるよう後に置く */}
         {toolsOpen && <ToolsDialog onClose={() => setToolsOpen(false)} />}
         <div className="left-panel">
           {/* 一覧の操作: 上に読み込み・絞り込み、下にファイルへの書き込み */}
           <div className="action-bar list-bar">
             <button onClick={handleSelectDir}>Open Directory</button>
+            <button onClick={() => setMovieImportOpen(true)} disabled={continuousMode}>Movie Import</button>
             <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
             <span className="dir-path" title={dir}>{dir || 'No directory selected'}</span>
             {notice && <span className="notice">{notice}</span>}
@@ -395,20 +405,17 @@ function App() {
               onExit={exitContinuousMode}
             />
           ) : (
-            <>
-              <TranscribePanel
-                fileCount={files.length}
-                selectedIndex={selectedIndex}
-                onSelectIndex={handleTranscribeSelectIndex}
-                onOpenTools={() => setToolsOpen(true)}
-                onTranscribeComplete={() => {
-                  FileService.GetFiles().then((result: any) => {
-                    if (result) setFiles(result)
-                  })
-                }}
-              />
-              <SplitPanel onComplete={openDirectory} onOpenTools={() => setToolsOpen(true)} />
-            </>
+            <TranscribePanel
+              fileCount={files.length}
+              selectedIndex={selectedIndex}
+              onSelectIndex={handleTranscribeSelectIndex}
+              onOpenTools={() => setToolsOpen(true)}
+              onTranscribeComplete={() => {
+                FileService.GetFiles().then((result: any) => {
+                  if (result) setFiles(result)
+                })
+              }}
+            />
           )}
         </div>
       </div>
