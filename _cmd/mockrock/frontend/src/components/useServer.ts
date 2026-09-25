@@ -61,6 +61,15 @@ export function useServer(host: string, port: number, ready: boolean): ServerHan
     return () => clearTimeout(t)
   }, [ready, host, port, procState])
 
+  // 届かない間は確認し直す（別途起動したサーバは procState が変わらないので、ここで気付く）
+  useEffect(() => {
+    if (!ready || !port || reachable !== 'ng') return
+    const t = setInterval(() => {
+      VoiceService.CheckServer().then(() => setReachable('ok')).catch(() => {})
+    }, 3000)
+    return () => clearInterval(t)
+  }, [ready, host, port, reachable])
+
   const call = useCallback(async (fn: () => Promise<void>) => {
     setError('')
     try {

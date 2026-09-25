@@ -197,7 +197,8 @@ export default function VoiceView() {
     }
   }
 
-  const canGenerate = !!person && !!text.trim() && !running
+  // サーバが応答するまでは押せない（起動中に押すと参照音声の送信で接続を拒否される）
+  const canGenerate = !!person && !!text.trim() && !running && server.reachable === 'ok'
 
   const handleGenerate = async () => {
     if (!person || !canGenerate) return

@@ -18,7 +18,7 @@ App.tsx
 VoiceView.tsx
  ├─ 左 .voice-compose（上から）
  │    ├─ 人物 <select>、Persons...、人物のキャプション
- │    ├─ Text、Caption、Seconds、Generate（Ctrl+Enter）
+ │    ├─ Text、Caption、Seconds、Generate（Ctrl+Enter。サーバが応答するまで押せない。届かない間は 3 秒ごとに確認し直す）
  │    ├─ .voice-status: プログレスバー・負荷の注意（最大 3 行）・エラー。表示の有無で Generate が動かないよう常に固定の高さ
  │    └─ サーバ状態（押すと ServerDialog）、Reload model（サーバに到達できるときだけ。
  │         モデルを破棄して次の生成で読み直す）、Start/Stop
