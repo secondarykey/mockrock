@@ -1020,13 +1020,6 @@ audio {
   font-size: 13px;
 }
 
-.server-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
 .action-bar button.voice-console-btn {
   display: flex;
   align-items: center;
@@ -1048,24 +1041,6 @@ audio {
 
 .action-bar button.voice-server-toggle.stop-btn {
   border-color: #8b2252;
-}
-
-.server-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #666;
-}
-
-.server-dot.running,
-.server-dot.external {
-  background: #6fbf73;
-}
-
-.server-dot.starting,
-.server-dot.syncing,
-.server-dot.stopping {
-  background: #e0b34c;
 }
 
 /* Voice: main */

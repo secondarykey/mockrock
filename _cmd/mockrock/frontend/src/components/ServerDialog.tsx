@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as VoiceService from '@bindings/voiceservice.js'
 import Modal from './Modal'
-import { ServerHandle, SERVER_STATE_LABELS } from './useServer'
+import { ServerHandle } from './useServer'
+import ServerState from './ServerState'
 
 interface Props {
   server: ServerHandle
@@ -70,7 +71,7 @@ export default function ServerDialog({ server, canStart, onClose }: Props) {
   return (
     <Modal
       className="server-dialog"
-      title={<>Server <span className={`server-state ${state}`}>{SERVER_STATE_LABELS[state] ?? state}</span></>}
+      title={<>Server <ServerState state={state} /></>}
       onClose={onClose}
     >
       <div className="server-dialog-body">

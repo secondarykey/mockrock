@@ -6,7 +6,8 @@ import { useAudioVolume } from '../volume'
 import PersonDialog from './PersonDialog'
 import Waveform from './Waveform'
 import ServerDialog from './ServerDialog'
-import { useServer, SERVER_STATE_LABELS } from './useServer'
+import { useServer } from './useServer'
+import ServerState from './ServerState'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
 // 生成を遅くしているもの（VoiceService の voice-warning / 結果の warnings）
@@ -297,10 +298,7 @@ export default function VoiceView() {
         </div>
 
         <div className="action-bar voice-compose-server">
-          <span className="server-pill">
-            <span className={`server-dot ${server.state}`} />
-            {SERVER_STATE_LABELS[server.state] ?? server.state}
-          </span>
+          <ServerState state={server.state} />
           <button className="voice-console-btn" onClick={() => setServerDialog(true)} title="Console">
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor"
               strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
