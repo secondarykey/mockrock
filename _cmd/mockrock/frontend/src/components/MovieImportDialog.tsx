@@ -2,12 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { Events } from '@wailsio/runtime'
 import * as SplitService from '@bindings/splitservice.js'
 import Modal from './Modal'
-import { toolsReady } from './ToolsDialog'
+import { toolsReady } from './SettingsDialog'
 
 interface Props {
   // onImported は切り出しが終わったとき。出力先を Open Directory と同じように開く
   onImported: (outDir: string) => void
-  onOpenTools: () => void
+  onOpenSettings: () => void
   onClose: () => void
 }
 
@@ -19,7 +19,7 @@ const STAGE_LABELS: Record<string, string> = {
 }
 
 // 動画から台詞ごとの WAV と list.tsv を作り、そのディレクトリを開く（Open Directory の取り込み版）
-export default function MovieImportDialog({ onImported, onOpenTools, onClose }: Props) {
+export default function MovieImportDialog({ onImported, onOpenSettings, onClose }: Props) {
   const [pad, setPad] = useState(0.1)
   const [minDuration, setMinDuration] = useState(0.2)
   const [dedup, setDedup] = useState(false)
@@ -88,14 +88,14 @@ export default function MovieImportDialog({ onImported, onOpenTools, onClose }: 
     }
   }
 
-  // 設定（Tools）が済んでいなければ、先に設定を開く
+  // 設定が済んでいなければ、先に設定を開く
   const handleImport = async () => {
     try {
       if (!(await toolsReady())) {
-        onOpenTools()
+        onOpenSettings()
         return
       }
-      // ffmpeg のパスは Tools で決めたものをそのまま使う
+      // ffmpeg のパスは設定画面で決めたものをそのまま使う
       const cfg: any = await SplitService.GetConfig()
       await SplitService.SetConfig({ ...cfg, pad, minDuration, dedup, seq })
 

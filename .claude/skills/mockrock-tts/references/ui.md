@@ -1,8 +1,8 @@
 # TTS 画面（フロントエンド）
 
-画面の方針: メイン領域は **入力（左）と生成結果（右）だけ**。人物の管理とサーバ設定は
-ダイアログに逃がす（以前は設定類が画面の大半を占めて不評だった）。上のツールバーはアプリ全体のもの
-（TTS の切り替えと音量）で、機能の操作は置かない（置いていたら不評だった。一覧画面も同じ方針で、
+画面の方針: メイン領域は **入力（左）と生成結果（右）だけ**。人物の管理はダイアログ、サーバの設定は
+アプリ全体の設定画面（ツールバーの ⚙ → SettingsDialog の TTS Server）に逃がす（以前は設定類が画面の大半を占めて不評だった）。上のツールバーはアプリ全体のもの
+（TTS の切り替え・音量・設定）で、機能の操作は置かない（置いていたら不評だった。一覧画面も同じ方針で、
 操作は一覧の上下・プレイヤーの下に置く）。機能ごとの操作の行は共通の `.action-bar` で作る。
 操作説明は画面に書かない（ユーザ規約）。補足は `title` のツールチップのみ。
 
@@ -10,7 +10,9 @@
 
 ```
 App.tsx
- ├─ ツールバー: [TTS] トグル ─ <MasterVolume/>（画面によらずこれだけ）
+ ├─ ツールバー: [TTS] トグル ─ <MasterVolume/> ─ ⚙（画面によらずこれだけ）
+ ├─ SettingsDialog: Transcribe（whisper）/ Movie Import（ffmpeg）/ TTS Server（Host / Port / Irodori-TTS / uv /
+ │    Extra / Output）。起動の設定は自前のサーバが止まっている間だけ変えられる
  └─ voiceMode ? <VoiceView/> : 一覧画面
 
 VoiceView.tsx
@@ -23,15 +25,16 @@ VoiceView.tsx
  ├─ 右 .voice-history: 生成結果カード（再生・seed・生成時間・GPU 注意・Keep seed・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）
- └─ ServerDialog: Host / Port / Irodori-TTS / uv / Extra、Start/Stop/Sync、Output、ログ
+ └─ ServerDialog: 状態、Start/Stop/Sync、エラー、ログ（コンソール）。設定は持たない
 ```
 
 - `useServer(host, port, ready)`: `voice-server-*` を購読し、状態・ログ・到達確認をまとめる。
   入力欄の下のサーバ操作と ServerDialog で共有するため VoiceView で 1 回だけ使う
 - `Modal`: 開いた順にスタックを持ち、Esc は最前面だけが受け取る（RefPicker を PersonDialog の上に重ねるため）
 - `voice.ts`: `Person` / `RefWav` / `VoiceConfig` の型、`toPayload`（created/updated を除く）
-- 設定（`VoiceConfig`）は丸ごと state に持ち、変わるたびに `SetConfig` で保存する。
-  一部のフィールドだけ送ると他が空で上書きされるので注意
+- 設定（`VoiceConfig`）は SettingsDialog が丸ごと state に持ち、変わるたびに `SetConfig` で保存する。
+  一部のフィールドだけ送ると他が空で上書きされるので注意。Go は変わったとき `voice-config-changed` を出し、
+  VoiceView はそれで自分の `config`（`useServer` のホスト・ポート、Start の可否）を更新する（VoiceView からは保存しない）
 
 ## 状態の持ち方
 

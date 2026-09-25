@@ -51,12 +51,12 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 ### 機能
 
-上のツールバーは **TTS** の切り替えと音量だけ。その他の操作は機能ごとの場所に置いています。
+上のツールバーは **TTS** の切り替え、音量、⚙（設定）だけ。その他の操作は機能ごとの場所に置いています。
 
 - **一覧の上** — Open Directory、Movie Import、Refresh、開いているディレクトリ、Search
 - **一覧の下** — Rename Files、Save
 - **プレイヤーの下** — Auto Play、Continuous Input
-- **右パネル** — 文字起こし（Transcribe）。見出しの ⚙ で外部ツールの設定（Tools）を開く
+- **右パネル** — 文字起こし（Transcribe）
 
 - **Open Directory** — `list.tsv` を読み込み、ファイルシステムと自動照合（リネームはハッシュで追跡し、文字起こし済みの値を引き継ぐ）
 - **Refresh** — ファイルの追加・削除・リネームを再取り込み。新規・欠落の件数を一覧の上に表示。欠落ファイルがある場合は自動保存されず、次に保存するまで TSV に記録が残る
@@ -64,12 +64,13 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 - **Movie Import** — 動画から台詞区間を WAV として切り出して取り込む。ダイアログで動画と出力先を選び、完了するとダイアログを閉じて出力先を Open Directory と同じように開く（詳細は「[動画からの台詞切り出し](#動画からの台詞切り出し)」）
 - **Rename Files** — 文字起こしテキストを元に `00001_テキスト.拡張子` 形式へ一括リネーム（拡張子は元のまま。誤操作防止のため2度押しで確定。Windows で使えない文字は `_` に置換）
 - **TTS** — Irodori-TTS で人物ごとに音声を作成する（詳細は「[音声作成](#音声作成irodori-tts)」）
-- **マスタ音量** — ツールバー右端の音量がアプリ内のすべての再生（一覧・音声作成の履歴・参照音声の試聴）に効く。各プレイヤーで変えてもマスタに反映され、次回起動時も保持される
+- **設定（⚙）** — ツールバー右端。文字起こし（whisper.cpp）・Movie Import（ffmpeg）・音声作成のサーバの設定をまとめて扱う。一度決めれば変えないものなので普段は画面に出さない
+- **マスタ音量** — ツールバー右側の音量がアプリ内のすべての再生（一覧・音声作成の履歴・参照音声の試聴）に効く。各プレイヤーで変えてもマスタに反映され、次回起動時も保持される
 - whisper.cpp による一括／個別の自動文字起こし、連続入力モード（ループ再生）、自動再生、検索フィルタ・ソート・お気に入り
 
 ### 外部ツール
 
-パスは右パネル（Transcribe）の見出しの ⚙ から開く **Tools** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Movie Import の Import を押すと Tools が開きます。
+パスはツールバーの ⚙ から開く **Settings** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Movie Import の Import を押すと Settings が開きます。
 
 1. **whisper.cpp CLI バイナリ**
    - https://github.com/ggml-org/whisper.cpp/releases から Windows 用をダウンロード
@@ -96,8 +97,8 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 
 | セクション | 内容 |
 |------------|------|
-| `transcribe` | whisper.cpp の CLI・モデル・言語（Tools） |
-| `split` | ffmpeg（Tools）と Movie Import のオプション |
+| `transcribe` | whisper.cpp の CLI・モデル・言語 |
+| `split` | ffmpeg と Movie Import のオプション |
 | `voice` | 音声作成のサーバ設定・出力先 |
 | `persons` | 音声作成の人物 |
 
@@ -174,10 +175,10 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 
 ツールバーの **TTS** で切り替える画面。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。
 
-画面は入力（左）と生成結果（右）だけで、人物とサーバの詳細はダイアログで扱います。上のツールバーには TTS の切り替えと音量だけを置きます。
+画面は入力（左）と生成結果（右）だけで、人物とサーバの詳細はダイアログで扱います。サーバの設定はツールバーの ⚙（Settings）で行います。
 
 - **入力欄の上** — 人物の選択、**Persons...**（人物の管理）
-- **入力欄の下** — サーバの状態（押すとサーバ設定）、**Reload model**、Start / Stop
+- **入力欄の下** — サーバの状態（押すとサーバ画面）、**Reload model**、Start / Stop
   - **Reload model** — サーバに読み込み済みのモデルを破棄させる（サーバに接続できるときだけ表示）。次の生成で読み込み直すため、その 1 回は約 8 秒長くかかる
 - **生成** — テキストと今回の演技指示（キャプション）を入れて **Generate**（Ctrl+Enter）。サーバへ送るキャプションは「人物のキャプション + 改行 + 今回のキャプション」。結果は右に積まれ、最新のものが自動で再生される。カードには生成にかかった時間を表示する
   - **GPU メモリの注意** — GPU を使う他のアプリ（ゲームなど）で VRAM が足りなくなると、NVIDIA ドライバがモデルの一部をメインメモリに置き、エラーにならないまま生成が何倍も遅くなる（CPU に切り替わるわけではない）。生成中にサーバのメモリがメインメモリ側へ普段より多く置かれていたら、生成中の表示と結果カードに注意を出す。他のアプリを終了しても自然には戻らないが、**Reload model** で速くなることがある（Windows のみ）
@@ -187,12 +188,13 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
   - **シード** — 空ならランダム。生成結果の **Keep seed** でそのとき使われたシードを人物に固定でき、同じ声を再現しやすくなる
   - **参照音声** — 指定するとその声に寄せる（生成のたびにサーバへアップロードする）。**Select...** で mockrock で開いている一覧から（テキスト検索・お気に入り絞り込み・試聴可）、**Import...** で任意のファイルから追加する
   - 参照音声はパスと内容のハッシュ・サイズで記録する。一覧の **Rename Files** を行うと人物側のパスも自動で置き換わる。エクスプローラ等でリネーム・移動した場合も、生成時に「開いている一覧 → 元のディレクトリの list.tsv → 元のディレクトリの同サイズのファイル」の順にハッシュで探し直してパスを更新する
-- **サーバ（状態表示を押す）** — 接続先は **Host**（既定 `127.0.0.1`）と **Port**（既定 `7861`）。起動時もそのまま `--server-name` / `--server-port` として渡すので、ポートは自由に変えられる
-  - Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはダイアログ右側に表示される
+- **サーバ画面（状態表示を押す）** — サーバの状態、**Start** / **Stop** / **Sync** と、サーバの出力（コンソール）
+- **サーバの設定（⚙ の TTS Server）** — 接続先は **Host**（既定 `127.0.0.1`）と **Port**（既定 `7861`）。起動時もそのまま `--server-name` / `--server-port` として渡すので、ポートは自由に変えられる
+  - Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはサーバ画面に表示される。起動の設定（Host / Port / ディレクトリ / uv / Extra）はサーバが止まっている間だけ変えられる
   - mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
   - uv は未指定なら PATH と winget・インストーラの既定の場所から探す。ディレクトリは `Documents\Irodori-TTS` があれば既定値になる
   - 設定は設定ファイルの `voice` に保存される
-- **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrock\voices`、サーバ設定で変更）
+- **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrock\voices`、⚙ の TTS Server の Output で変更）
 
 ## パッケージ構成
 

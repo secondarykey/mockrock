@@ -114,20 +114,16 @@ export default function VoiceView() {
 
     const offGpu = Events.On('voice-gpu-low', () => setGpuLow(true))
 
-    return () => { off(); offPersons(); offGpu() }
-  }, [])
+    // 設定画面（⚙）でホスト・ポートなどが変わったとき
+    const offConfig = Events.On('voice-config-changed', (event: any) => setConfig(event.data as VoiceConfig))
 
-  useEffect(() => {
-    if (!loaded) return
-    VoiceService.SetConfig(config as any).catch(console.error)
-  }, [loaded, config])
+    return () => { off(); offPersons(); offGpu(); offConfig() }
+  }, [])
 
   useEffect(() => {
     if (!personId) return
     try { localStorage.setItem(PERSON_KEY, personId) } catch { /* 無視 */ }
   }, [personId])
-
-  const patchConfig = (patch: Partial<VoiceConfig>) => setConfig(c => ({ ...c, ...patch }))
 
   // 人物の保存・削除のあと。新しく作った人物はそのまま選択する
   const handlePersonsChanged = async (saved?: Person) => {
@@ -213,9 +209,8 @@ export default function VoiceView() {
         <PersonDialog persons={persons} initialId={personId}
           onChanged={handlePersonsChanged} onClose={() => setPersonDialog(false)} />
       )}
-      {serverDialog && loaded && (
-        <ServerDialog config={config} onChange={patchConfig} server={server}
-          onClose={() => setServerDialog(false)} />
+      {serverDialog && (
+        <ServerDialog server={server} canStart={!!config.serverDir} onClose={() => setServerDialog(false)} />
       )}
 
       <div className="voice-compose">

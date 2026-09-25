@@ -409,38 +409,40 @@ audio {
 .transcribe-panel h3 {
   font-size: 13px;
   color: #888;
+  margin-bottom: 12px;
   text-transform: uppercase;
 }
 
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.panel-head-btn {
-  width: 26px;
-  height: 26px;
-  background: none;
-  color: #888;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
+/* Settings（ツールバーの ⚙） */
+.toolbar button.settings-btn {
+  padding: 4px 10px;
   font-size: 15px;
+  line-height: 1;
 }
 
-.panel-head-btn:hover {
-  background: #2a2a4e;
-  color: #ddd;
+.settings-dialog {
+  width: min(560px, 92vw);
 }
 
-.tools-dialog {
-  width: min(520px, 92vw);
+.settings-dialog-body {
+  padding: 4px 16px 16px;
+  overflow-y: auto;
 }
 
-.tools-dialog-body {
-  padding: 16px;
+.settings-section {
+  padding-top: 12px;
+}
+
+.settings-section + .settings-section {
+  margin-top: 8px;
+  border-top: 1px solid #0f3460;
+}
+
+.settings-section h4 {
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #aaa;
+  text-transform: uppercase;
 }
 
 .form-row {
@@ -975,7 +977,8 @@ audio {
 }
 
 .server-error {
-  margin-top: 8px;
+  flex: 1;
+  min-width: 0;
   font-size: 11px;
   color: #e07a7a;
   word-break: break-all;
@@ -1393,25 +1396,12 @@ audio {
   flex: 1;
   min-height: 0;
   display: flex;
-}
-
-.server-settings {
-  width: 320px;
-  flex-shrink: 0;
-  padding: 16px;
-  overflow-y: auto;
-  border-right: 1px solid #0f3460;
+  flex-direction: column;
 }
 
 .server-addr-row {
   display: flex;
   gap: 8px;
-}
-
-.server-outdir {
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px solid #0f3460;
 }
 
 .server-state {
@@ -1438,8 +1428,10 @@ audio {
 
 .server-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #0f3460;
 }
 
 .server-actions button {
@@ -1453,12 +1445,12 @@ audio {
 }
 
 .server-actions button.primary {
-  flex: 1;
+  min-width: 90px;
   background: #533483;
 }
 
 .server-actions button.stop-btn {
-  flex: 1;
+  min-width: 90px;
   border-color: #8b2252;
 }
 

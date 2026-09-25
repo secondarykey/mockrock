@@ -7,7 +7,7 @@ import TranscribePanel from './components/TranscribePanel'
 import MovieImportDialog from './components/MovieImportDialog'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
-import ToolsDialog from './components/ToolsDialog'
+import SettingsDialog from './components/SettingsDialog'
 import { MasterVolume } from './volume'
 import './app.css'
 
@@ -49,7 +49,7 @@ function App() {
   const [sortKey, setSortKey] = useState<SortKey>('no')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [filterText, setFilterText] = useState('')
-  const [toolsOpen, setToolsOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [movieImportOpen, setMovieImportOpen] = useState(false)
   const playerRef = useRef<PlayerHandle>(null)
 
@@ -311,6 +311,7 @@ function App() {
           TTS
         </button>
         <MasterVolume />
+        <button className="settings-btn" onClick={() => setSettingsOpen(true)} title="Settings">⚙</button>
       </header>
 
       {voiceMode ? <VoiceView /> : (
@@ -318,12 +319,10 @@ function App() {
         {movieImportOpen && (
           <MovieImportDialog
             onImported={outDir => { setMovieImportOpen(false); openDirectory(outDir) }}
-            onOpenTools={() => setToolsOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
             onClose={() => setMovieImportOpen(false)}
           />
         )}
-        {/* Movie Import から開くこともあるので、その上に重なるよう後に置く */}
-        {toolsOpen && <ToolsDialog onClose={() => setToolsOpen(false)} />}
         <div className="left-panel">
           {/* 一覧の操作: 上に読み込み・絞り込み、下にファイルへの書き込み */}
           <div className="action-bar list-bar">
@@ -409,7 +408,7 @@ function App() {
               fileCount={files.length}
               selectedIndex={selectedIndex}
               onSelectIndex={handleTranscribeSelectIndex}
-              onOpenTools={() => setToolsOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
               onTranscribeComplete={() => {
                 FileService.GetFiles().then((result: any) => {
                   if (result) setFiles(result)
@@ -420,6 +419,9 @@ function App() {
         </div>
       </div>
       )}
+
+      {/* Movie Import から開くこともあるので、その上に重なるよう最後に置く */}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </div>
   )
 }

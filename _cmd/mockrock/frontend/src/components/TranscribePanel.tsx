@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react'
 import { Events } from '@wailsio/runtime'
 import * as TranscribeService from '@bindings/transcribeservice.js'
-import { toolsReady } from './ToolsDialog'
+import { toolsReady } from './SettingsDialog'
 
 interface Props {
   fileCount: number
   selectedIndex: number
   onTranscribeComplete: () => void
   onSelectIndex: (index: number) => void
-  onOpenTools: () => void
+  onOpenSettings: () => void
 }
 
-export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenTools }: Props) {
+export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenSettings }: Props) {
   const [running, setRunning] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [total, setTotal] = useState(0)
@@ -45,10 +45,10 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
     })
   }, [])
 
-  // 設定（Tools）が済んでいなければ、先に設定を開く
+  // 設定が済んでいなければ、先に設定を開く
   const handleTranscribe = async () => {
     if (!(await toolsReady())) {
-      onOpenTools()
+      onOpenSettings()
       return
     }
     const start = selectedIndex >= 0 ? selectedIndex : 0
@@ -76,10 +76,7 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
 
   return (
     <div className="transcribe-panel">
-      <div className="panel-head">
-        <h3>Transcribe</h3>
-        <button className="panel-head-btn" onClick={onOpenTools} title="Tools (whisper.cpp / ffmpeg)">⚙</button>
-      </div>
+      <h3>Transcribe</h3>
 
       <div className="transcribe-actions">
         {running ? (
