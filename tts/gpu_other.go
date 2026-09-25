@@ -2,8 +2,23 @@
 
 package tts
 
-// VRAM があふれてメインメモリで補われるのは Windows のドライバの動きなので、他では調べない
+import "fmt"
+
+// VRAM があふれてメインメモリで補われるのは Windows のドライバの動きなので、他では調べない。
+// 他のプロセスの負荷もパフォーマンスカウンタで読んでいるので同様
 
 func listenerPID(port int) (uint32, bool) { return 0, false }
 
-func processGPUMemory(pid uint32) (dedicated, shared uint64, ok bool) { return 0, 0, false }
+func processGPUMemory(pid uint32) (dedicated, shared uint64, luid string, ok bool) {
+	return 0, 0, "", false
+}
+
+type loadQuery struct{}
+
+func openLoadQuery() (*loadQuery, bool) { return nil, false }
+
+func (q *loadQuery) close() {}
+
+func (q *loadQuery) collect() (loadSample, bool) { return loadSample{}, false }
+
+func processName(pid uint32) string { return fmt.Sprintf("pid_%d", pid) }

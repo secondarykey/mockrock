@@ -9,7 +9,28 @@ import ServerDialog from './ServerDialog'
 import { useServer, SERVER_STATE_LABELS } from './useServer'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
-const GPU_LOW_MESSAGE = 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Reload model may make it faster.'
+// 生成を遅くしているもの（VoiceService の voice-warning / 結果の warnings）
+interface LoadWarning {
+  kind: 'spill' | 'gpu' | 'cpu'
+  process?: string
+}
+
+const warningMessage = (w: LoadWarning) => {
+  switch (w.kind) {
+    case 'spill':
+      return 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Reload model may make it faster.'
+    case 'gpu':
+      return `${w.process || 'Another application'} is using the GPU. Generation may be slower than usual until it finishes.`
+    case 'cpu':
+      return `The CPU is fully used${w.process ? ` (mostly by ${w.process})` : ''}. Generation may be slower than usual.`
+  }
+}
+
+const WARNING_LABELS: Record<LoadWarning['kind'], string> = {
+  spill: 'GPU memory low',
+  gpu: 'GPU busy',
+  cpu: 'CPU busy',
+}
 
 interface Generated {
   path: string
@@ -19,8 +40,8 @@ interface Generated {
   text: string
   personId: string
   personName: string
-  // gpuLow は生成中にサーバのメモリがメインメモリへあふれていた（遅かった可能性がある）
-  gpuLow?: boolean
+  // warnings は生成中に見つかった、生成を遅くしていたもの（遅かった可能性がある）
+  warnings?: LoadWarning[] | null
   elapsedMs: number
   // listed は一覧へ追加したときのファイル名
   listed?: string
@@ -63,7 +84,7 @@ export default function VoiceView() {
   const [seconds, setSeconds] = useState('')
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
-  const [gpuLow, setGpuLow] = useState(false)
+  const [warnings, setWarnings] = useState<LoadWarning[]>([])
   const [reloading, setReloading] = useState(false)
   const [history, setHistory] = useState<Generated[]>([])
   const [listDir, setListDir] = useState('')
@@ -99,7 +120,7 @@ export default function VoiceView() {
     const off = Events.On('voice-complete', (event: any) => {
       const d = event.data
       setRunning(false)
-      setGpuLow(false)
+      setWarnings([])
       if (d.error) {
         setStatus('Error: ' + d.error)
         return
@@ -118,12 +139,15 @@ export default function VoiceView() {
     // 参照音声のパスが Rename Files や生成時の引き当てで更新されたとき
     const offPersons = Events.On('persons-changed', () => { loadPersons() })
 
-    const offGpu = Events.On('voice-gpu-low', () => setGpuLow(true))
+    const offWarning = Events.On('voice-warning', (event: any) => {
+      const w = event.data as LoadWarning
+      setWarnings(prev => prev.some(x => x.kind === w.kind) ? prev : [...prev, w])
+    })
 
     // 設定画面（⚙）でホスト・ポートなどが変わったとき
     const offConfig = Events.On('voice-config-changed', (event: any) => setConfig(event.data as VoiceConfig))
 
-    return () => { off(); offPersons(); offGpu(); offConfig() }
+    return () => { off(); offPersons(); offWarning(); offConfig() }
   }, [])
 
   useEffect(() => {
@@ -180,7 +204,7 @@ export default function VoiceView() {
     try {
       pendingRef.current = { text, personId: person.id, personName: person.name }
       setRunning(true)
-      setGpuLow(false)
+      setWarnings([])
       setStatus('')
       await VoiceService.Generate({ personId: person.id, text, caption, seconds } as any)
     } catch (e) {
@@ -258,7 +282,7 @@ export default function VoiceView() {
           {running ? (
             <>
               <div className="progress-bar-container"><div className="progress-bar-fill indeterminate" /></div>
-              {gpuLow && <div className="voice-gpu-low">{GPU_LOW_MESSAGE}</div>}
+              {warnings.map(w => <div key={w.kind} className="voice-warning">{warningMessage(w)}</div>)}
             </>
           ) : (
             status && <span>{status}</span>
@@ -299,7 +323,9 @@ export default function VoiceView() {
             <div className="voice-history-foot">
               <span className="voice-history-seed">seed {g.seedUsed}</span>
               <span className="voice-history-elapsed" title="Generation time">{(g.elapsedMs / 1000).toFixed(1)} s</span>
-              {g.gpuLow && <span className="voice-history-gpu-low" title={GPU_LOW_MESSAGE}>GPU memory low</span>}
+              {g.warnings?.map(w => (
+                <span key={w.kind} className="voice-history-warning" title={warningMessage(w)}>{WARNING_LABELS[w.kind]}</span>
+              ))}
               {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (
                 <button className="voice-small-btn" onClick={() => handleKeepSeed(g)}>Keep seed</button>
               )}

@@ -43,7 +43,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 |------|------|
 | `tts/client.go` | Gradio API クライアント（生成・参照音声アップロード・WAV 取得・Ping）、`ServerURL` |
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
-| `tts/gpu*.go` | `SpillWatch`（生成中にサーバのメモリがメインメモリへあふれているかを判定。Windows のみ） |
+| `tts/gpu*.go` | `Watch`（生成中に、サーバのメモリのあふれ・他のプロセスの GPU / CPU 使用を判定。Windows のみ）、`MemorySummary` |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集、起動完了検出、uv の探索 |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（settings.json の voice）、人物 CRUD、生成、削除、サーバ操作 |
@@ -79,8 +79,8 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 | イベント | 発生元 | 内容 |
 |----------|--------|------|
-| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,gpuLow,elapsedMs}}` または `{error}` |
-| `voice-gpu-low` | 生成中にサーバのメモリがメインメモリへあふれている（1 回の生成で最大 1 回） | なし |
+| `voice-complete` | 生成終了 | `{result: {path,url,seedUsed,caption,warnings,elapsedMs}}` または `{error}` |
+| `voice-warning` | 生成を遅くしているものを見つけた（種類ごとに 1 回の生成で最大 1 回） | `{kind: spill/gpu/cpu, process}` |
 | `voice-server-log` | サーバ出力1行 | 文字列 |
 | `voice-server-state` | 状態変化 | `{state, error}`（stopped/syncing/starting/running/stopping） |
 | `persons-changed` | 参照音声のパス更新 | なし（フロントは `ListPersons` し直す） |
@@ -110,7 +110,18 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
   比べる相手を持たない（過去の最大値などを覚える方式は、覚えた値自体があふれた状態のことがあり不可）。
   モデルが無いとき（Reload model 直後。専用 約 200MB に対し共有 約 80MB で約 30%）と読み込み中は
   割合が大きく出るので、専用＋共有が 1GB 未満のときと、専用メモリが前回（2 秒前）から 64MB 超
-  変わったときは判定しない（`SpillWatch` は生成ごとに作り直す）。external のサーバにも効く
+  変わったときは判定しない（`Watch` は生成ごとに作り直す）。external のサーバにも効く
+- **他のプロセスとの取り合い**: GPU は時分割で共有されるので、他のプロセスが GPU を使い続けると
+  あふれが無くても極端に遅くなる（実測: 普段 約 10 秒 → Blender の Cycles GPU レンダリング中 800 秒）。
+  同じクエリを開いたまま 2 秒ごとに `\GPU Engine(*)\Utilization Percentage`（engtype が 3D / compute / cuda。
+  CUDA / OptiX も 3D に出る。大文字小文字は環境で違うので小文字化して比べる）と
+  `\Processor(_Total)\% Processor Time`・`\Process(*)\{% Processor Time,ID Process}` を読む。
+  サーバ以外の 1 プロセスが、サーバと同じ GPU（LUID）を 50% 以上 → `gpu`、CPU 全体が 90% 以上 → `cpu`。
+  一瞬の負荷（ビューポートの再描画など）を除くため 2 回続いたときだけ。原因のプロセス名も出す。
+  Cycles の GPU レンダリング中の Blender は CPU を約 4% しか使わない（CPU では検出できない）
+- **遅かった理由をログに残す**: 生成ごとに `[mockrock] generate …`（サーバのメモリと最大の割合、他のプロセスの
+  GPU / CPU の最大）、警告時に `[mockrock] warning …`、Reload model で破棄前後のメモリを
+  サーバのコンソール（ServerDialog）に出す（`Server.Log`）。あふれが戻らないときはここを見る
 - UI には操作説明を書かない（ユーザ規約）。補足はツールチップ（`title`）に留める
 
 ## 詳細

@@ -1154,9 +1154,10 @@ audio {
 }
 
 .voice-status {
-  /* プログレスバー + GPU の注意 2 行ぶん。はみ出す長いエラーはスクロールさせる */
+  /* プログレスバー + 負荷の注意 3 行ぶん（GPU の取り合いとメモリのあふれは同時に出やすい）。
+     はみ出す長いエラーはスクロールさせる */
   flex-shrink: 0;
-  height: 46px;
+  height: 62px;
   overflow-y: auto;
   font-size: 12px;
   line-height: 16px;
@@ -1536,12 +1537,12 @@ audio {
   flex-shrink: 0;
 }
 
-.voice-gpu-low {
+.voice-warning {
   margin-top: 6px;
   color: #d9b35c;
 }
 
-.voice-history-gpu-low {
+.voice-history-warning {
   padding: 3px 8px;
   border-radius: 3px;
   background: #3d3420;

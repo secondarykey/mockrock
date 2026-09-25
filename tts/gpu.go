@@ -1,5 +1,10 @@
 package tts
 
+import (
+	"fmt"
+	"strings"
+)
+
 // SpillRatio 以上の割合でサーバのメモリが共有メモリ（メインメモリ側）に置かれていれば、
 // 普段より多く VRAM からあふれている（遅くなっている）とみなす。
 //
@@ -13,6 +18,19 @@ package tts
 // VRAM 全体の使用率は満杯の手前で行き来するので目安にならない。
 const SpillRatio = 0.22
 
+// 他のプロセスとの取り合い。GPU は時分割で共有されるので、他のプロセス（Blender の Cycles の
+// GPU レンダリング、ゲームなど）が GPU を使い続けているあいだは生成が何十倍も遅くなる
+// （実測: 普段 約 10 秒 → Blender のレンダリング中 800 秒）。CPU も使い切られていれば遅くなる。
+const (
+	// GPUBusyPercent 以上サーバ以外の 1 プロセスが GPU（3D エンジン）を使っていれば取り合っている。
+	// CUDA / OptiX の計算も 3D エンジンの使用率に出る（Blender の Cycles で確認）
+	GPUBusyPercent = 50
+	// CPUBusyPercent 以上 CPU 全体が使われていれば使い切られている
+	CPUBusyPercent = 90
+	// busySamples 回続けて超えたときだけ警告する（ビューポートの再描画など一瞬の負荷は除く）
+	busySamples = 2
+)
+
 const (
 	// loadingDelta を超えて専用メモリが前回から変わっていれば、モデルを読み込み中とみなす
 	loadingDelta = 64 << 20
@@ -21,29 +39,111 @@ const (
 	minLoaded = 1 << 30
 )
 
-// SpillWatch は 1 回の生成のあいだサーバのメモリを見て、普段より多くメインメモリへ
-// あふれているかを判定する。生成ごとに新しく作る（前の生成の値は持ち越さない）。
+// 警告の種類
+const (
+	WarnSpill = "spill" // サーバのメモリがメインメモリへあふれている
+	WarnGPU   = "gpu"   // 他のプロセスが GPU を使っている
+	WarnCPU   = "cpu"   // CPU が使い切られている
+)
+
+// Warning は生成を遅くしているもの。Process は原因とみられるプロセス名（分かれば）
+type Warning struct {
+	Kind    string `json:"kind"`
+	Process string `json:"process,omitempty"`
+}
+
+// Watch は 1 回の生成のあいだ、生成を遅くしているものがないかを調べる。
+// 生成ごとに新しく作る（前の生成の値は持ち越さない）。使い終わったら Close する。
 //
 // Reload model の直後はモデルが無く、専用メモリが少ないぶん割合が大きく出る（約 30%）。
 // 読み込み中も専用メモリだけが増えていくので同様。合計が minLoaded 以上で、専用メモリが
-// 前回から変わっていない（読み込みが終わった）ときだけ判定する。
+// 前回から変わっていない（読み込みが終わった）ときだけあふれを判定する。
 // 読み込みが終わると PyTorch は専用メモリをほとんど増減させない。
-type SpillWatch struct {
-	Port int
+type Watch struct {
+	port int
+	load *loadQuery
+
 	prev uint64
 	has  bool
+	// luid はサーバが使っている GPU（他のプロセスの負荷は同じ GPU のものだけ見る）
+	luid string
+
+	gpuRun, cpuRun int
+	warned         map[string]bool
+
+	// ログ用（最後に読めた値と、生成中の最大値）
+	dedicated, shared uint64
+	maxSpill          float64
+	maxGPU, maxCPU    float64
+	maxGPUProc        string
+	maxCPUProc        string
+	maxCPUProcPercent float64
 }
 
-// Check は port で待ち受けているサーバのメモリが普段より多くメインメモリへあふれていれば true。
-// サーバが見つからない・値が読めない環境、読み込み中は false（判断できないものは警告しない）。
+// NewWatch は port で待ち受けているサーバを見張る。
+// 他のプロセスの負荷は前回からの差で求めるので、最初の Check では分からない
+func NewWatch(port int) *Watch {
+	w := &Watch{port: port, warned: map[string]bool{}}
+	w.load, _ = openLoadQuery()
+	return w
+}
+
+func (w *Watch) Close() {
+	if w.load != nil {
+		w.load.close()
+		w.load = nil
+	}
+}
+
+// Check は今回新たに見つかった警告を返す（同じ種類は 1 回の生成で 1 回だけ）。
+// 値が読めない環境や読み込み中は警告しない（判断できないものは警告しない）。
 // 比べる相手はこの生成の中の直前の値だけなので、いつサーバを起動したかに関係なく使える。
-func (w *SpillWatch) Check() bool {
-	pid, ok := listenerPID(w.Port)
+func (w *Watch) Check() []Warning {
+	pid, hasPID := listenerPID(w.port)
+
+	var found []Warning
+	add := func(kind, process string) {
+		if !w.warned[kind] {
+			w.warned[kind] = true
+			found = append(found, Warning{Kind: kind, Process: process})
+		}
+	}
+
+	if hasPID && w.checkSpill(pid) {
+		add(WarnSpill, "")
+	}
+
+	if w.load != nil {
+		if s, ok := w.load.collect(); ok {
+			gpuProc, gpu := s.topGPU(pid, w.luid)
+			if gpu > w.maxGPU {
+				w.maxGPU, w.maxGPUProc = gpu, gpuProc
+			}
+			w.gpuRun = countRun(w.gpuRun, gpu >= GPUBusyPercent)
+			if w.gpuRun >= busySamples {
+				add(WarnGPU, gpuProc)
+			}
+
+			cpuProc, cpuProcPercent := s.topCPU(pid)
+			if s.cpu > w.maxCPU {
+				w.maxCPU, w.maxCPUProc, w.maxCPUProcPercent = s.cpu, cpuProc, cpuProcPercent
+			}
+			w.cpuRun = countRun(w.cpuRun, s.cpu >= CPUBusyPercent)
+			if w.cpuRun >= busySamples {
+				add(WarnCPU, cpuProc)
+			}
+		}
+	}
+	return found
+}
+
+func (w *Watch) checkSpill(pid uint32) bool {
+	dedicated, shared, luid, ok := processGPUMemory(pid)
 	if !ok {
 		return false
 	}
-	dedicated, shared, ok := processGPUMemory(pid)
-	if !ok || dedicated+shared < minLoaded {
+	w.dedicated, w.shared, w.luid = dedicated, shared, luid
+	if dedicated+shared < minLoaded {
 		return false
 	}
 	prev, has := w.prev, w.has
@@ -51,7 +151,62 @@ func (w *SpillWatch) Check() bool {
 	if !has || absDiff(dedicated, prev) > loadingDelta {
 		return false
 	}
-	return float64(shared)/float64(dedicated+shared) >= SpillRatio
+	ratio := float64(shared) / float64(dedicated+shared)
+	if ratio > w.maxSpill {
+		w.maxSpill = ratio
+	}
+	return ratio >= SpillRatio
+}
+
+// Summary は生成中に見た値をログ用の 1 行にする
+func (w *Watch) Summary() string {
+	var parts []string
+	if w.dedicated+w.shared > 0 {
+		parts = append(parts, fmt.Sprintf("server %s, max %.0f%%", memoryText(w.dedicated, w.shared), 100*w.maxSpill))
+	}
+	if w.maxGPUProc != "" {
+		parts = append(parts, fmt.Sprintf("GPU by others max %.0f%% (%s)", w.maxGPU, w.maxGPUProc))
+	}
+	if w.maxCPU > 0 {
+		s := fmt.Sprintf("CPU max %.0f%%", w.maxCPU)
+		if w.maxCPUProc != "" {
+			s += fmt.Sprintf(" (%s %.0f%%)", w.maxCPUProc, w.maxCPUProcPercent)
+		}
+		parts = append(parts, s)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// MemorySummary は port で待ち受けているサーバの GPU メモリをログ用の文字列にする
+func MemorySummary(port int) string {
+	pid, ok := listenerPID(port)
+	if !ok {
+		return "server not found"
+	}
+	dedicated, shared, _, ok := processGPUMemory(pid)
+	if !ok {
+		return "unknown"
+	}
+	return memoryText(dedicated, shared)
+}
+
+func memoryText(dedicated, shared uint64) string {
+	ratio := 0.0
+	if dedicated+shared > 0 {
+		ratio = 100 * float64(shared) / float64(dedicated+shared)
+	}
+	return fmt.Sprintf("VRAM %s + shared %s (%.0f%%)", gib(dedicated), gib(shared), ratio)
+}
+
+func countRun(run int, over bool) int {
+	if over {
+		return run + 1
+	}
+	return 0
+}
+
+func gib(b uint64) string {
+	return fmt.Sprintf("%.2f GB", float64(b)/(1<<30))
 }
 
 func absDiff(a, b uint64) uint64 {
@@ -59,4 +214,52 @@ func absDiff(a, b uint64) uint64 {
 		return a - b
 	}
 	return b - a
+}
+
+// loadSample は前回の収集からのあいだの負荷
+type loadSample struct {
+	// gpu はプロセス・GPU ごとの GPU（3D エンジン）の使用率（%）
+	gpu []gpuUse
+	// cpu は CPU 全体の使用率（%）
+	cpu float64
+	// procs はプロセスごとの CPU 使用率（CPU 全体に対する %）
+	procs map[uint32]procCPU
+}
+
+type gpuUse struct {
+	pid     uint32
+	luid    string
+	percent float64
+}
+
+type procCPU struct {
+	name    string
+	percent float64
+}
+
+// topGPU はサーバ（exclude）以外で GPU を最も使っているプロセスの名前と使用率。
+// luid が分かっていればサーバと同じ GPU だけを見る（内蔵 GPU の動画再生などは取り合わない）
+func (s loadSample) topGPU(exclude uint32, luid string) (string, float64) {
+	var top uint32
+	var max float64
+	for _, u := range s.gpu {
+		if u.pid != exclude && (luid == "" || u.luid == luid) && u.percent > max {
+			top, max = u.pid, u.percent
+		}
+	}
+	if max == 0 {
+		return "", 0
+	}
+	return processName(top), max
+}
+
+// topCPU はサーバ（exclude）以外で CPU を最も使っているプロセスの名前と使用率
+func (s loadSample) topCPU(exclude uint32) (string, float64) {
+	var top procCPU
+	for pid, p := range s.procs {
+		if pid != exclude && p.percent > top.percent {
+			top = p
+		}
+	}
+	return top.name, top.percent
 }

@@ -258,6 +258,12 @@ func (s *Server) readLog(r io.Reader) {
 	io.Copy(io.Discard, r)
 }
 
+// Log はサーバの出力に mockrock からの行を加える（生成中の負荷の記録など）。
+// サーバを別途起動している（external）ときも同じ所に出る
+func (s *Server) Log(line string) {
+	s.log(line)
+}
+
 func (s *Server) log(line string) {
 	s.mu.Lock()
 	s.logs = append(s.logs, line)

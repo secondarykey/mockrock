@@ -50,8 +50,8 @@ type VoiceResult struct {
 	URL      string `json:"url"`
 	SeedUsed string `json:"seedUsed"`
 	Caption  string `json:"caption"`
-	// GPULow は生成中にサーバのメモリがメインメモリへあふれていた（通常より遅かった可能性がある）
-	GPULow bool `json:"gpuLow"`
+	// Warnings は生成中に見つかった、生成を遅くしていたもの（通常より遅かった可能性がある）
+	Warnings []tts.Warning `json:"warnings"`
 	// ElapsedMs は生成にかかった時間（参照音声のアップロードから WAV の取得まで）
 	ElapsedMs int64 `json:"elapsedMs"`
 }
@@ -203,7 +203,12 @@ func (s *VoiceService) ReloadModel() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return tts.NewClient(s.serverConfig().URL()).ClearRuntime(ctx)
+	port := s.GetConfig().Port
+	before := tts.MemorySummary(port)
+	err := tts.NewClient(s.serverConfig().URL()).ClearRuntime(ctx)
+	// 破棄の前後でサーバのメモリがどう変わったかを残す（戻らなかったときに理由を追えるように）
+	s.server.Log(fmt.Sprintf("[mockrock] reload model: %s -> %s", before, tts.MemorySummary(port)))
+	return err
 }
 
 func (s *VoiceService) ListPersons() []tts.Person {
@@ -315,10 +320,13 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 			cancel()
 		}()
 
-		gpuLow := s.watchGPU(ctx)
 		start := time.Now()
+		warnings := s.watchLoad(ctx, cfg.Port, start)
 		res, err := tts.NewClient(serverURL).Generate(ctx, treq)
 		elapsed := time.Since(start)
+		stopped := ctx.Err() != nil
+		cancel()
+		found := <-warnings
 		if err == nil {
 			var path string
 			path, err = writeVoice(cfg.OutDir, person.Name, req.Text, res.WAV)
@@ -332,14 +340,14 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 						URL:       s.fileSvc.mediaURL(path),
 						SeedUsed:  res.SeedUsed,
 						Caption:   treq.Caption,
-						GPULow:    gpuLow.Load(),
+						Warnings:  found,
 						ElapsedMs: elapsed.Milliseconds(),
 					},
 				})
 				return
 			}
 		}
-		if ctx.Err() != nil {
+		if stopped {
 			err = fmt.Errorf("stopped")
 		}
 		app.Event.Emit("voice-complete", map[string]any{
@@ -350,31 +358,40 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	return nil
 }
 
-// gpuWatchInterval は生成中にサーバのメモリを調べる間隔
-const gpuWatchInterval = 2 * time.Second
+// loadWatchInterval は生成中にサーバのメモリや他のプロセスの負荷を調べる間隔
+const loadWatchInterval = 2 * time.Second
 
-// watchGPU は ctx が終わるまでサーバのメモリを定期的に調べ、メインメモリへあふれていたら
-// voice-gpu-low を1回だけ通知する。戻り値は結果に載せるためのフラグ。
-func (s *VoiceService) watchGPU(ctx context.Context) *atomic.Bool {
-	low := &atomic.Bool{}
-	w := &tts.SpillWatch{Port: s.GetConfig().Port}
+// watchLoad は ctx が終わるまでサーバのメモリと他のプロセスの負荷を定期的に調べ、
+// 生成を遅くしているものが見つかるたびに voice-warning で通知する（種類ごとに 1 回）。
+// 終わったら見つかった警告を返し、見た値をサーバのログに 1 行残す（遅かった理由を後から追えるように）
+func (s *VoiceService) watchLoad(ctx context.Context, port int, start time.Time) <-chan []tts.Warning {
+	done := make(chan []tts.Warning, 1)
 	go func() {
-		t := time.NewTicker(gpuWatchInterval)
+		w := tts.NewWatch(port)
+		defer w.Close()
+		var found []tts.Warning
+		t := time.NewTicker(loadWatchInterval)
 		defer t.Stop()
 		for {
-			if w.Check() && ctx.Err() == nil {
-				low.Store(true)
-				application.Get().Event.Emit("voice-gpu-low", nil)
-				return
+			for _, warn := range w.Check() {
+				if ctx.Err() != nil {
+					break
+				}
+				found = append(found, warn)
+				s.server.Log(fmt.Sprintf("[mockrock] warning %s %s at %.0f s: %s",
+					warn.Kind, warn.Process, time.Since(start).Seconds(), w.Summary()))
+				application.Get().Event.Emit("voice-warning", warn)
 			}
 			select {
 			case <-ctx.Done():
+				s.server.Log(fmt.Sprintf("[mockrock] generate %.1f s: %s", time.Since(start).Seconds(), w.Summary()))
+				done <- found
 				return
 			case <-t.C:
 			}
 		}
 	}()
-	return low
+	return done
 }
 
 // DeleteVoice は作成した音声をごみ箱へ移す（このセッションで作成したものに限る）
