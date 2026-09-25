@@ -307,59 +307,56 @@ function App() {
           className={voiceMode ? 'active-mode-btn' : ''}>
           TTS
         </button>
-        {voiceMode ? <span className="toolbar-spacer" /> : (<>
-        <button onClick={handleSelectDir}>Open Directory</button>
-        <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
-        <span className="dir-path">{dir || 'No directory selected'}</span>
-        {notice && <span className="notice">{notice}</span>}
-        <div className="search-box">
-          <input
-            type="text"
-            placeholder="Search..."
-            value={filterText}
-            onChange={e => setFilterText(e.target.value)}
-          />
-          {filterText && (
-            <button className="search-clear" onClick={() => setFilterText('')}>x</button>
-          )}
-        </div>
-        {saveMessage && <span className="save-message">{saveMessage}</span>}
-        {!continuousMode && (
-          <>
-            <button onClick={toggleAutoPlay} disabled={files.length === 0}
-              className={autoPlayMode ? 'active-mode-btn' : ''}>
-              {autoPlayMode ? 'Auto Play ON' : 'Auto Play'}
-            </button>
-            <button onClick={enterContinuousMode} disabled={files.length === 0}>
-              Continuous Input
-            </button>
-            <button onClick={handleRename} disabled={files.length === 0}
-              className={renameArmed ? 'danger-armed-btn' : ''}>
-              {renameArmed ? 'Confirm Rename?' : 'Rename Files'}
-            </button>
-          </>
-        )}
-        <button onClick={handleSave} disabled={files.length === 0}>Save</button>
-        </>)}
         <MasterVolume />
       </header>
 
       {voiceMode ? <VoiceView /> : (
       <div className="main-content">
         <div className="left-panel">
-          <FileList
-            files={files}
-            sortedFiles={sortedFiles}
-            selectedIndex={selectedIndex}
-            playingIndex={playingIndex}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSortChange={handleSortChange}
-            onSelect={handleSelect}
-            onPlay={handlePlay}
-            onValueChange={handleValueChange}
-            onFavoriteChange={handleFavoriteChange}
-          />
+          {/* 一覧の操作: 上に読み込み・絞り込み、下にファイルへの書き込み */}
+          <div className="action-bar list-bar">
+            <button onClick={handleSelectDir}>Open Directory</button>
+            <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
+            <span className="dir-path" title={dir}>{dir || 'No directory selected'}</span>
+            {notice && <span className="notice">{notice}</span>}
+            <div className="search-box">
+              <input
+                type="text"
+                placeholder="Search..."
+                value={filterText}
+                onChange={e => setFilterText(e.target.value)}
+              />
+              {filterText && (
+                <button className="search-clear" onClick={() => setFilterText('')}>x</button>
+              )}
+            </div>
+          </div>
+          <div className="list-scroll">
+            <FileList
+              files={files}
+              sortedFiles={sortedFiles}
+              selectedIndex={selectedIndex}
+              playingIndex={playingIndex}
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onSortChange={handleSortChange}
+              onSelect={handleSelect}
+              onPlay={handlePlay}
+              onValueChange={handleValueChange}
+              onFavoriteChange={handleFavoriteChange}
+            />
+          </div>
+          <div className="action-bar list-footer">
+            {!continuousMode && (
+              <button onClick={handleRename} disabled={files.length === 0}
+                className={renameArmed ? 'danger-armed-btn' : ''}>
+                {renameArmed ? 'Confirm Rename?' : 'Rename Files'}
+              </button>
+            )}
+            <span className="toolbar-spacer" />
+            {saveMessage && <span className="save-message">{saveMessage}</span>}
+            <button onClick={handleSave} disabled={files.length === 0}>Save</button>
+          </div>
         </div>
         <div className="right-panel">
           <Player
@@ -370,7 +367,19 @@ function App() {
             loopGap={loopGap}
             onPlayStateChange={handlePlayStateChange}
             onEnded={handleTrackEnded}
-          />
+          >
+            {!continuousMode && (
+              <div className="action-bar">
+                <button onClick={toggleAutoPlay} disabled={files.length === 0}
+                  className={autoPlayMode ? 'active-mode-btn' : ''}>
+                  {autoPlayMode ? 'Auto Play ON' : 'Auto Play'}
+                </button>
+                <button onClick={enterContinuousMode} disabled={files.length === 0}>
+                  Continuous Input
+                </button>
+              </div>
+            )}
+          </Player>
           {continuousMode ? (
             <ContinuousInput
               files={files}

@@ -8,6 +8,8 @@ interface Props {
   loopGap?: number
   onPlayStateChange?: (playing: boolean) => void
   onEnded?: () => void
+  // children はプレイヤーの下に置く再生の操作（自動再生など）
+  children?: React.ReactNode
 }
 
 export interface PlayerHandle {
@@ -16,7 +18,7 @@ export interface PlayerHandle {
   toggle: () => void
 }
 
-const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, onPlayStateChange, onEnded: onEndedProp }, ref) => {
+const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, onPlayStateChange, onEnded: onEndedProp, children }, ref) => {
   const audioRef = useRef<HTMLAudioElement>(null)
   const gapTimerRef = useRef<number | null>(null)
   const { volume, setVolume } = useVolume()
@@ -99,6 +101,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
     return (
       <div className="player">
         <div className="player-empty">Select a file to play</div>
+        {children}
       </div>
     )
   }
@@ -108,6 +111,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
       <div className="player-filename">{fileName}</div>
       <audio ref={audioRef} controls src={url} crossOrigin="anonymous" style={{ width: '100%' }}
         onVolumeChange={e => setVolume(e.currentTarget.volume)} />
+      {children}
     </div>
   )
 })

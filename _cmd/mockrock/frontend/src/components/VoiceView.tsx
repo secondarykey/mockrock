@@ -219,7 +219,7 @@ export default function VoiceView() {
       )}
 
       <div className="voice-compose">
-        <div className="voice-bar voice-compose-person">
+        <div className="action-bar voice-compose-person">
           <select className="voice-person-select" value={personId}
             onChange={e => setPersonId(e.target.value)} disabled={persons.length === 0}>
             {persons.length === 0 && <option value="">-</option>}
@@ -264,7 +264,7 @@ export default function VoiceView() {
           )}
         </div>
 
-        <div className="voice-bar voice-compose-server">
+        <div className="action-bar voice-compose-server">
           <button className="server-pill" onClick={() => setServerDialog(true)}>
             <span className={`server-dot ${server.state}`} />
             {SERVER_STATE_LABELS[server.state] ?? server.state}

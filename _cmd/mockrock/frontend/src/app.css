@@ -51,9 +51,71 @@ body {
   border-color: #7a5caa;
 }
 
-.toolbar button.danger-armed-btn {
+/* 機能ごとの操作の行（一覧の上下・プレイヤーの下・TTS の入力欄の上下） */
+.action-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.action-bar > * {
+  flex-shrink: 0;
+}
+
+.action-bar > .dir-path,
+.action-bar > .voice-person-caption {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.action-bar button {
+  padding: 5px 14px;
+  background: #0f3460;
+  color: #e0e0e0;
+  border: 1px solid #533483;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.action-bar button:hover:not(:disabled) {
+  background: #533483;
+}
+
+.action-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.action-bar button.active-mode-btn {
+  background: #533483;
+  border-color: #7a5caa;
+}
+
+.action-bar button.danger-armed-btn {
   background: #83341e;
   border-color: #aa5c46;
+}
+
+.list-bar,
+.list-footer {
+  padding: 8px 12px;
+  background: #16213e;
+}
+
+.list-bar {
+  border-bottom: 1px solid #0f3460;
+}
+
+.list-footer {
+  border-top: 1px solid #0f3460;
+}
+
+.player .action-bar {
+  margin-top: 12px;
 }
 
 .notice {
@@ -130,8 +192,17 @@ body {
 
 .left-panel {
   flex: 1;
-  overflow: auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-right: 1px solid #0f3460;
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .right-panel {
@@ -824,19 +895,6 @@ audio {
   text-align: right;
 }
 
-.toolbar > * {
-  flex-shrink: 0;
-}
-
-.toolbar > .dir-path {
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.toolbar button {
-  white-space: nowrap;
-}
-
 .master-volume {
   margin-top: 0;
   margin-left: auto;
@@ -886,35 +944,6 @@ audio {
 
 
 /* Voice: toolbar */
-/* 入力欄の上下に置く操作の行（人物・サーバ） */
-.voice-bar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.voice-bar button {
-  padding: 5px 14px;
-  background: #0f3460;
-  color: #e0e0e0;
-  border: 1px solid #533483;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.voice-bar button:hover:not(:disabled) {
-  background: #533483;
-}
-
-.voice-bar button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .voice-person-select {
   min-width: 160px;
   max-width: 280px;
@@ -959,10 +988,6 @@ audio {
   gap: 12px;
   padding: 16px;
   border-right: 1px solid #0f3460;
-}
-
-.voice-compose-person .voice-person-caption {
-  min-width: 0;
 }
 
 .voice-compose-server {
