@@ -37,15 +37,34 @@ tasks:
       # 未起動時は powershell.exe が exit 1 を返すので ignore_error で無視する
       - cmd: powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
         ignore_error: true
+      # CI でビルドしないので、バージョンやアプリ情報はここで反映してから焼き込む
+      - task: build-info
       - wails3 build
       - powershell -Command "New-Item -ItemType Directory -Force -Path '{{.DEPLOY_DEST}}' | Out-Null"
       - powershell -Command "Copy-Item -Path bin/* -Destination '{{.DEPLOY_DEST}}' -Recurse -Force"
+
+  build-info:
+    desc: Propagate version and app info to the build assets.
+    cmds:
+      - task: sync-version
+      # -name / -binaryname は config.yml から読まれず、省略すると空で展開される
+      - wails3 update build-assets -name "{{.APP_NAME}}" -binaryname "{{.APP_NAME}}" -config build/config.yml -dir build
+
+  # version.go はリポジトリルートからの相対パスで書かれている
+  sync-version:
+    internal: true
+    dir: ../..
+    cmds:
+      - go run _cmd/version.go
 ```
 
 ```
 wails3 task local:deploy                          # 既定のコピー先へ
 wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
+wails3 task local:build-info                      # ビルド情報の反映だけ行う
 ```
+
+`local:deploy` はビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。バージョンを上げるときは `go run _cmd/version.go -bump` などで `version` を書き換え、deploy 後に変わったファイルをコミットしてください。
 
 ファイルが無い環境では `local:deploy` が現れないだけで、他のタスクには影響しません（`optional: true` な include）。
 
