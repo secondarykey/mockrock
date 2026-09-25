@@ -81,7 +81,8 @@ body {
   border-bottom-color: #7a5caa;
 }
 
-.voice-view-hidden {
+/* .main-content（display: flex）が後ろにあるので、クラスを重ねて確実に隠す */
+.main-content.voice-view-hidden {
   display: none;
 }
 
