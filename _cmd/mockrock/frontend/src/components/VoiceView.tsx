@@ -310,7 +310,7 @@ export default function VoiceView() {
           )}
           {/* 起動・停止は他の操作から離して右端に置く */}
           {server.state === 'stopped' && (
-            <button className="voice-server-toggle" onClick={server.start} disabled={!config.serverDir}>Start</button>
+            <button className="voice-server-toggle primary" onClick={server.start} disabled={!config.serverDir}>Start</button>
           )}
           {(server.state === 'running' || serverBusy) && (
             <button className="voice-server-toggle stop-btn" onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>

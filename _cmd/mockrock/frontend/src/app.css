@@ -1037,7 +1037,15 @@ audio {
   margin-left: auto;
 }
 
-/* サーバ画面（ServerDialog）の Stop と同じ見た目 */
+/* サーバ画面（ServerDialog）の Start / Stop と同じ見た目。入れ替わっても幅が変わらないよう揃える */
+.action-bar button.voice-server-toggle {
+  min-width: 90px;
+}
+
+.action-bar button.voice-server-toggle.primary {
+  background: #533483;
+}
+
 .action-bar button.voice-server-toggle.stop-btn {
   border-color: #8b2252;
 }
