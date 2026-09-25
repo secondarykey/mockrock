@@ -822,6 +822,11 @@ audio {
   height: 32px;
 }
 
+.voice-history-item .waveform {
+  height: 40px;
+  margin: 4px 0;
+}
+
 .voice-history-foot {
   display: flex;
   align-items: center;

@@ -4,6 +4,7 @@ import * as VoiceService from '@bindings/voiceservice.js'
 import * as FileService from '@bindings/fileservice.js'
 import { useAudioVolume } from '../volume'
 import PersonDialog from './PersonDialog'
+import Waveform from './Waveform'
 import ServerDialog from './ServerDialog'
 import { useServer, SERVER_STATE_LABELS } from './useServer'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
@@ -28,17 +29,22 @@ interface Generated {
 // 生成履歴のプレイヤー（音量はマスタに従う）
 const HistoryAudio = forwardRef<HTMLAudioElement, { src: string }>(({ src }, ref) => {
   const vol = useAudioVolume()
+  const audioRef = useRef<HTMLAudioElement | null>(null)
   return (
-    <audio
-      ref={el => {
-        vol.ref(el)
-        if (typeof ref === 'function') ref(el)
-        else if (ref) ref.current = el
-      }}
-      src={src}
-      controls
-      onVolumeChange={vol.onVolumeChange}
-    />
+    <>
+      <Waveform url={src} audioRef={audioRef} />
+      <audio
+        ref={el => {
+          audioRef.current = el
+          vol.ref(el)
+          if (typeof ref === 'function') ref(el)
+          else if (ref) ref.current = el
+        }}
+        src={src}
+        controls
+        onVolumeChange={vol.onVolumeChange}
+      />
+    </>
   )
 })
 
