@@ -52,7 +52,8 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `_cmd/mockrock/file_service.go` | `AddFile`（一覧へ追加）、`mediaURL`（配信許可）、`pathByHash`、`onRenamed` |
 | `audio/file.go` | `ListFile.Add`（コピー・重複拒否・連番） |
 | `frontend/src/components/VoiceView.tsx` | TTS 画面本体（人物選択・入力・サーバ操作・生成結果） |
-| `frontend/src/components/{PersonDialog,ServerDialog,RefPicker,Modal}.tsx` | ダイアログ群 |
+| `frontend/src/components/{PersonDialog,ServerDialog,RefPicker,Modal}.tsx` | ダイアログ群（ServerDialog は状態とコンソールのみ） |
+| `frontend/src/components/SettingsDialog.tsx` | アプリ全体の設定（⚙）。TTS のサーバ設定（voice）もここ |
 | `frontend/src/components/{useServer.ts,voice.ts}` | サーバ状態の購読、共有型 |
 | `frontend/src/volume.tsx` | アプリ全体のマスタ音量（TTS の再生も従う） |
 

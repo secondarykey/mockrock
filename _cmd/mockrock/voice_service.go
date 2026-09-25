@@ -126,14 +126,19 @@ func (s *VoiceService) ServiceShutdown() error {
 	return s.server.Stop()
 }
 
+// SetConfig は設定を反映して保存し、voice-config-changed で知らせる
+// （設定画面で変えたホスト・ポートなどを TTS 画面が使うため）
 func (s *VoiceService) SetConfig(cfg VoiceConfig) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if cfg == s.config {
+		s.mu.Unlock()
 		return nil
 	}
 	s.config = cfg
-	return s.settings.Save("voice", cfg)
+	err := s.settings.Save("voice", cfg)
+	s.mu.Unlock()
+	application.Get().Event.Emit("voice-config-changed", cfg)
+	return err
 }
 
 func (s *VoiceService) serverConfig() tts.ServerConfig {
