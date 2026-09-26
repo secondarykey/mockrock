@@ -2,10 +2,3 @@
 *.exe
 !.gitignore
 !.github
-
-# .claude はプロジェクト固有のスキルだけ管理する（wails3 等は別リポジトリへのジャンクション）
-!.claude/
-.claude/*
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/mockrock-tts/

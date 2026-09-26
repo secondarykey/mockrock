@@ -29,13 +29,15 @@ No test files exist in this project. No linter configuration.
 
 ## Skills (index)
 
-Project-specific skills live in `.claude/skills/` and are committed with the code. Read the relevant one before working in its area; keep it updated when the behavior it describes changes.
+Project-specific skills live in `_docs/skills/<name>/` (`SKILL.md` + `references/`) and are committed with the code. They are plain Markdown, usable by any agent: read the relevant one before working in its area; keep it updated when the behavior it describes changes.
+
+Agents that load skills from their own directory (e.g. `.claude/skills/`) get a **copy** placed there by a local session-start hook. That directory is not tracked — always edit `_docs/skills/`, never the copy.
 
 | Skill | Covers |
 |-------|--------|
-| [`mockrock-tts`](.claude/skills/mockrock-tts/SKILL.md) | TTS (voice generation) with Irodori-TTS: Gradio API and argument order, server start/stop via uv (Job Object), persons and reference audio (hash-based rename tracking), adding results to the list / recycle-bin delete, the TTS screen layout, slowdown detection (VRAM spill, GPU/CPU contention), measured performance |
+| [`mockrock-tts`](_docs/skills/mockrock-tts/SKILL.md) | TTS (voice generation) with Irodori-TTS: Gradio API and argument order, server start/stop via uv (Job Object), persons and reference audio (hash-based rename tracking), adding results to the list / recycle-bin delete, the TTS screen layout, slowdown detection (VRAM spill, GPU/CPU contention), measured performance |
 
-`.claude/skills/wails3` is a junction to a separate shared-skills repository outside this one; it is not tracked here and changes to it are committed there.
+The generic `wails3` skill is not part of this repository: it lives in a separate shared-skills repository outside this one, and changes to it are committed there.
 
 ## Architecture
 
