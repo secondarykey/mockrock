@@ -53,6 +53,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `audio/file.go` | `ListFile.Add`（コピー・重複拒否・連番） |
 | `frontend/src/components/VoiceView.tsx` | TTS 画面本体（人物選択・入力・サーバ操作・生成結果） |
 | `frontend/src/components/{PersonDialog,ServerDialog,RefPicker,Modal}.tsx` | ダイアログ群（ServerDialog は状態・サーバの情報・コンソールのみ） |
+| `frontend/src/components/EmojiPalette.tsx` | Text に入れる絵文字（Irodori-TTS の演技・効果音の指示）のパレット |
 | `frontend/src/components/ServerState.tsx` | サーバ状態のバッジ（入力欄の下と ServerDialog の見出しで共有） |
 | `frontend/src/components/SettingsDialog.tsx` | アプリ全体の設定（⚙）。TTS のサーバ設定（voice）もここ |
 | `frontend/src/components/{useServer.ts,voice.ts}` | サーバ状態の購読、共有型 |

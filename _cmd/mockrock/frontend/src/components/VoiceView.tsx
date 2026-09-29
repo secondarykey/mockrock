@@ -5,6 +5,7 @@ import * as FileService from '@bindings/fileservice.js'
 import { useAudioVolume } from '../volume'
 import PersonDialog from './PersonDialog'
 import Waveform from './Waveform'
+import EmojiPalette from './EmojiPalette'
 import ServerDialog from './ServerDialog'
 import { useServer } from './useServer'
 import ServerState from './ServerState'
@@ -105,6 +106,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
 
   const pendingRef = useRef<{ text: string, personId: string, personName: string } | null>(null)
   const latestAudioRef = useRef<HTMLAudioElement>(null)
+  const textRef = useRef<HTMLTextAreaElement>(null)
   const activeRef = useRef(active)
   activeRef.current = active
 
@@ -291,8 +293,11 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
         </div>
 
         <div className="voice-field voice-field-text">
-          <label>Text</label>
-          <textarea value={text} onChange={e => setText(e.target.value)} onKeyDown={handleComposeKey} autoFocus />
+          <div className="voice-field-head">
+            <label>Text</label>
+            <EmojiPalette target={textRef} value={text} onChange={setText} />
+          </div>
+          <textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} onKeyDown={handleComposeKey} autoFocus />
         </div>
 
         <div className="voice-field voice-field-caption">
