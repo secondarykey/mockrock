@@ -180,7 +180,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
   const handleSetSeed = async (g: Generated) => {
     const p = persons.find(x => x.id === g.personId)
     if (!p || p.seed === g.seedUsed) return
-    if (p.seed && !window.confirm(`Change the seed of ${p.name} from ${p.seed} to ${g.seedUsed}?`)) return
+    if (p.seed && !window.confirm(`Change the seed of ${p.name}?`)) return
     try {
       await VoiceService.SavePerson(toPayload({ ...p, seed: g.seedUsed }) as any)
       await loadPersons()
