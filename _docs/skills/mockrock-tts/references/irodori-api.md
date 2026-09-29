@@ -57,7 +57,7 @@ API の一覧と引数は `GET /gradio_api/info` で確認できる（`Ping` も
 
 ## Run Log / Timing
 
-- Run Log の `seed_used: <数値>` を拾って `Result.SeedUsed` にする（Keep seed の元）
+- Run Log の `seed_used: <数値>` を拾って `Result.SeedUsed` にする（生成結果のシードのボタンで人物のシードにする元）
 - サーバの標準出力には `[runtime] prepare_reference: ... ms` `[runtime] sample_rf: ... ms` などが出る
   （TTS 画面のサーバダイアログのログで見える）
 

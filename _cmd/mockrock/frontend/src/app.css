@@ -1593,6 +1593,37 @@ audio {
   white-space: nowrap;
 }
 
+/* 押すと人物のシードにする。人物のシードと同じものは強調して押せなくする */
+.voice-seed-btn {
+  max-width: 100%;
+  padding: 3px 8px;
+  background: transparent;
+  color: #999;
+  border: 1px solid #444;
+  border-radius: 3px;
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-seed-btn:hover:not(:disabled) {
+  background: #533483;
+  border-color: #533483;
+  color: #e0e0e0;
+}
+
+.voice-seed-btn:disabled {
+  cursor: default;
+}
+
+.voice-seed-btn.kept {
+  background: #0f3460;
+  border-color: #533483;
+  color: #e0e0e0;
+}
+
 .voice-history-elapsed {
   flex-shrink: 0;
 }

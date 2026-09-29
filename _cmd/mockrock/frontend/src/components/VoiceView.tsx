@@ -176,9 +176,11 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
   }
 
   // 生成時に使ったシードを人物に固定して、同じ声を再現しやすくする
-  const handleKeepSeed = async (g: Generated) => {
+  // 既に別のシードを固定しているときは、置き換えてよいか確かめる
+  const handleSetSeed = async (g: Generated) => {
     const p = persons.find(x => x.id === g.personId)
-    if (!p) return
+    if (!p || p.seed === g.seedUsed) return
+    if (p.seed && !window.confirm(`Change the seed of ${p.name} from ${p.seed} to ${g.seedUsed}?`)) return
     try {
       await VoiceService.SavePerson(toPayload({ ...p, seed: g.seedUsed }) as any)
       await loadPersons()
@@ -326,34 +328,41 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
       </div>
 
       <div className="voice-history">
-        {history.map((g, i) => (
-          <div key={g.path} className="voice-history-item">
-            <div className="voice-history-head">
-              <span className="voice-person-name">{g.personName}</span>
-              <span className="voice-history-file" title={g.path}>{baseName(g.path)}</span>
-              <button className="voice-history-delete" onClick={() => handleDelete(g)} title="Delete">×</button>
+        {history.map((g, i) => {
+          const owner = persons.find(p => p.id === g.personId)
+          const kept = !!owner && owner.seed === g.seedUsed
+          return (
+            <div key={g.path} className="voice-history-item">
+              <div className="voice-history-head">
+                <span className="voice-person-name">{g.personName}</span>
+                <span className="voice-history-file" title={g.path}>{baseName(g.path)}</span>
+                <button className="voice-history-delete" onClick={() => handleDelete(g)} title="Delete">×</button>
+              </div>
+              <div className="voice-history-text">{g.text}</div>
+              {g.caption && <div className="voice-history-caption">{g.caption}</div>}
+              <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url} />
+              <div className="voice-history-foot">
+                <span className="voice-history-seed">
+                  <button className={`voice-seed-btn${kept ? ' kept' : ''}`} onClick={() => handleSetSeed(g)}
+                    disabled={!owner || kept || !g.seedUsed}
+                    title={!owner ? '' : kept ? `Seed of ${owner.name}` : `Use this seed for ${owner.name}`}>
+                    seed {g.seedUsed}
+                  </button>
+                </span>
+                <span className="voice-history-elapsed" title="Generation time">{(g.elapsedMs / 1000).toFixed(1)} s</span>
+                {g.warnings?.map(w => (
+                  <span key={w.kind} className="voice-history-warning" title={warningMessage(w)}>{WARNING_LABELS[w.kind]}</span>
+                ))}
+                {g.listed !== undefined ? (
+                  <span className="voice-history-listed" title={g.listed}>Listed</span>
+                ) : (
+                  <button className="voice-small-btn" onClick={() => handleAddToList(g)}
+                    disabled={!listDir} title={listDir}>Add to list</button>
+                )}
+              </div>
             </div>
-            <div className="voice-history-text">{g.text}</div>
-            {g.caption && <div className="voice-history-caption">{g.caption}</div>}
-            <HistoryAudio ref={i === 0 ? latestAudioRef : undefined} src={g.url} />
-            <div className="voice-history-foot">
-              <span className="voice-history-seed">seed {g.seedUsed}</span>
-              <span className="voice-history-elapsed" title="Generation time">{(g.elapsedMs / 1000).toFixed(1)} s</span>
-              {g.warnings?.map(w => (
-                <span key={w.kind} className="voice-history-warning" title={warningMessage(w)}>{WARNING_LABELS[w.kind]}</span>
-              ))}
-              {persons.find(p => p.id === g.personId)?.seed !== g.seedUsed && (
-                <button className="voice-small-btn" onClick={() => handleKeepSeed(g)}>Keep seed</button>
-              )}
-              {g.listed !== undefined ? (
-                <span className="voice-history-listed" title={g.listed}>Listed</span>
-              ) : (
-                <button className="voice-small-btn" onClick={() => handleAddToList(g)}
-                  disabled={!listDir} title={listDir}>Add to list</button>
-              )}
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
