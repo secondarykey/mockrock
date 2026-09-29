@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/secondarykey/mockrock v0.0.0
-	github.com/wailsapp/wails/v3 v3.0.0-beta.23
+	github.com/wailsapp/wails/v3 v3.0.0-beta.26
 	golang.org/x/sys v0.46.0
 )
 
