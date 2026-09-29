@@ -17,7 +17,10 @@ App.tsx
 
 VoiceView.tsx
  ├─ 左 .voice-compose（上から）
- │    ├─ 人物 <select>、Persons...、人物のキャプション
+ │    ├─ 人物 <select>、シード <select>、Persons...、人物のキャプション
+ │    │    シードの選択肢は Random と、起動してからその人物に固定したことのあるシード（新しい順。保存しない）。
+ │    │    `loadPersons` のたびに各人物の今のシードを足すので、どこで固定しても載る。ランダム生成のシードは載せない。
+ │    │    選び直しても元のシードは一覧に残るので確認しない（生成結果のシードのボタンは、固定済みを置き換えるとき確認する）
  │    ├─ Text、Caption、Seconds、Generate（生成中は Cancel。Ctrl+Enter。サーバが応答するまで押せない。届かない間は 3 秒ごとに確認し直す）
  │    ├─ .voice-status: プログレスバー・負荷の注意（最大 3 行）・エラー。表示の有無で Generate が動かないよう常に固定の高さ
  │    └─ サーバ状態のバッジ（ServerState。サーバ画面の見出しと同じ部品）、コンソールのアイコン（ServerDialog）、Clear cache（サーバに到達できるときだけ。

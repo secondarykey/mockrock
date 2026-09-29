@@ -1055,6 +1055,17 @@ audio {
   font-size: 13px;
 }
 
+.voice-seed-select {
+  min-width: 100px;
+  max-width: 160px;
+  padding: 5px 8px;
+  background: #0a0a1a;
+  color: #e0e0e0;
+  border: 1px solid #533483;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
 .action-bar button.voice-console-btn {
   display: flex;
   align-items: center;

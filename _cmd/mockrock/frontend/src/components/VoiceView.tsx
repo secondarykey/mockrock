@@ -87,6 +87,9 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
 
   const [persons, setPersons] = useState<Person[]>([])
   const [personId, setPersonId] = useState('')
+  // 人物ごとに、起動してから固定したことのあるシード（新しい順）。保存はしない
+  // ランダムで生成したときのシードは入れない
+  const [seedHistory, setSeedHistory] = useState<Record<string, string[]>>({})
 
   const [text, setText] = useState('')
   const [caption, setCaption] = useState('')
@@ -110,6 +113,16 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
   const loadPersons = async () => {
     const list = ((await VoiceService.ListPersons()) as Person[] | null) ?? []
     setPersons(list)
+    // 生成結果のシードのボタン・この画面の選択・Persons での編集のどれで固定しても、ここで覚える
+    setSeedHistory(prev => {
+      let next = prev
+      for (const p of list) {
+        if (!p.seed || prev[p.id]?.includes(p.seed)) continue
+        if (next === prev) next = { ...prev }
+        next[p.id] = [p.seed, ...(prev[p.id] ?? [])]
+      }
+      return next
+    })
     return list
   }
 
@@ -181,8 +194,12 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
     const p = persons.find(x => x.id === g.personId)
     if (!p || p.seed === g.seedUsed) return
     if (p.seed && !window.confirm(`Change the seed of ${p.name}?`)) return
+    await saveSeed(p, g.seedUsed)
+  }
+
+  const saveSeed = async (p: Person, seed: string) => {
     try {
-      await VoiceService.SavePerson(toPayload({ ...p, seed: g.seedUsed }) as any)
+      await VoiceService.SavePerson(toPayload({ ...p, seed }) as any)
       await loadPersons()
     } catch (e) {
       setStatus('Error: ' + errorText(e))
@@ -262,6 +279,12 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
             onChange={e => setPersonId(e.target.value)} disabled={persons.length === 0}>
             {persons.length === 0 && <option value="">-</option>}
             {persons.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          {/* 選び直しても元のシードは一覧に残るので、生成結果のボタンと違い確認しない */}
+          <select className="voice-seed-select" value={person?.seed ?? ''} title="Seed"
+            onChange={e => person && saveSeed(person, e.target.value)} disabled={!person}>
+            <option value="">Random</option>
+            {(person ? seedHistory[person.id] ?? [] : []).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
           <button onClick={() => setPersonDialog(true)}>Persons...</button>
           {person?.caption && <span className="voice-person-caption" title={person.caption}>{person.caption}</span>}
