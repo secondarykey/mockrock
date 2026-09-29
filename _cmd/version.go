@@ -8,6 +8,8 @@ package main
 //	go run _cmd/version.go -bump   patch/minor/major を対話選択（Enter=patch）
 //	go run _cmd/version.go         version ファイルの現在値で他ファイルを再同期
 //	go run _cmd/version.go -print  現在のバージョンを表示するだけ
+//	go run _cmd/version.go -auto   現在のバージョンのタグ（v + バージョン）があれば patch を上げ、
+//	                               無ければ現在値で再同期する（local:deploy 用）
 //
 // build/windows/info.json 等のプラットフォーム別ファイルは自前で書かず、
 // 実行後に wails3 update build-assets で再生成する。
@@ -17,6 +19,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -82,11 +85,13 @@ func (v *ver) isError() bool {
 
 var (
 	bump     bool
+	auto     bool
 	printVer bool
 )
 
 func main() {
 	flag.BoolVar(&bump, "bump", false, "対話的にバージョンを選択して更新")
+	flag.BoolVar(&auto, "auto", false, "現在のバージョンのタグがあれば patch を上げる")
 	flag.BoolVar(&printVer, "print", false, "現在のバージョンを表示")
 	flag.Parse()
 
@@ -114,14 +119,22 @@ func run(args []string) error {
 		return err
 	}
 
-	// 引数なし・フラグなし: 現在値で同期
-	if len(args) == 0 && !bump {
+	var rtn *ver
+	if auto {
+		// タグがある = そのバージョンはデプロイ済みなのに version が更新されていない
+		rtn, err = autoVersion(now)
+		if err != nil {
+			return err
+		}
+		if rtn == nil {
+			fmt.Println("Version:", now)
+			return write(now)
+		}
+	} else if len(args) == 0 && !bump {
+		// 引数なし・フラグなし: 現在値で同期
 		fmt.Println("Version:", now)
 		return write(now)
-	}
-
-	var rtn *ver
-	if bump {
+	} else if bump {
 		rtn = inquiryVersion(now)
 	} else {
 		rtn = parseVer(args[0])
@@ -159,6 +172,37 @@ func inquiryVersion(now *ver) *ver {
 		return major
 	}
 	return &ver{-1, -1, -1}
+}
+
+// autoVersion は現在のバージョンのタグがあれば patch を上げたバージョンを返す。
+// タグが無ければ nil（そのまま使う）。
+// 上げた先のタグもすでにあるときは、version とタグがずれているので止める
+// （そのまま進めると古いコミットを指すタグが残り、新しいビルドにタグが付かない）。
+func autoVersion(now *ver) (*ver, error) {
+	exists, err := tagExists(now)
+	if err != nil || !exists {
+		return nil, err
+	}
+	next := now.addPatch()
+	fmt.Printf("Tag v%s exists: bump to %s\n", now, next)
+
+	exists, err = tagExists(next)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, fmt.Errorf("tag v%s already exists: fix %s by hand", next, versionFile)
+	}
+	return next, nil
+}
+
+func tagExists(v *ver) (bool, error) {
+	tag := "v" + v.String()
+	out, err := exec.Command("git", "tag", "--list", tag).Output()
+	if err != nil {
+		return false, fmt.Errorf("git tag --list %s: %w", tag, err)
+	}
+	return strings.TrimSpace(string(out)) == tag, nil
 }
 
 func parseVersion() (*ver, error) {

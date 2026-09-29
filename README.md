@@ -54,6 +54,7 @@ tasks:
       # ignore_error で無視する（起動していないのは正常な状態）。
       - cmd: powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
         ignore_error: true
+      - task: bump-version
       # CI でビルドしないので、バージョンやアプリ情報はここで反映してから焼き込む
       - task: build-info
       - wails3 build
@@ -78,6 +79,14 @@ tasks:
     dir: ../..
     cmds:
       - go run _cmd/version.go
+
+  # 現在のバージョンのタグがある（= デプロイ済みなのに version を上げていない）なら
+  # patch を 1 つ上げる。タグが無ければ何も上げない。
+  bump-version:
+    internal: true
+    dir: ../..
+    cmds:
+      - go run _cmd/version.go -auto
 
   # ビルド情報のファイルに変更があればそれだけをコミットする。
   # パスを指定した git commit はそのファイルだけを対象にするので、
@@ -112,7 +121,9 @@ wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
 wails3 task local:build-info                      # ビルド情報の反映だけ行う
 ```
 
-`local:deploy` はビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。ビルドが通ったら、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします（他の作業中の変更は巻き込みません。変更が無ければコミットしません）。続けて HEAD に `v` + バージョンのタグ（例 `v0.2.3`）を打ちます。同じタグがすでにあれば動かしません。push はしません。バージョンを上げるときは `go run _cmd/version.go -bump` などで `version` を書き換えてから deploy してください。
+`local:deploy` は最初に、現在のバージョンのタグ（`v` + `version` の値）がすでにあるかを見ます。あれば、そのバージョンはデプロイ済みで `version` が更新されていないので、パッチバージョンを 1 つ上げます（例 `0.2.5` → `0.2.6`）。上げた先のタグもすでにある場合は、`version` とタグがずれているので止まります。`version` を手で直してください。
+
+続けてビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。ビルドが通ったら、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします（他の作業中の変更は巻き込みません。変更が無ければコミットしません）。続けて HEAD に `v` + バージョンのタグ（例 `v0.2.3`）を打ちます。同じタグがすでにあれば動かしません。push はしません。パッチ以外（マイナー・メジャー）を上げるときは `go run _cmd/version.go -bump` などで `version` を書き換えてから deploy してください。そのバージョンのタグはまだ無いので、自動では上がりません。
 
 ファイルが無い環境では `local:deploy` が現れないだけで、他のタスクには影響しません（`optional: true` な include）。
 
