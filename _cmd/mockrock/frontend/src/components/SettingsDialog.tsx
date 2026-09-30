@@ -146,6 +146,18 @@ export default function SettingsDialog({ onClose }: Props) {
             </div>
 
             <div className="form-row">
+              <label>Auto release:</label>
+              <div className="auto-release" title="Stop the server started here this many minutes after the last Generate">
+                <input type="checkbox" checked={voice.autoRelease}
+                  onChange={e => patchVoice({ autoRelease: e.target.checked })} />
+                <input type="number" min={1} value={voice.autoReleaseMinutes || ''} disabled={!voice.autoRelease}
+                  onChange={e => patchVoice({ autoReleaseMinutes: parseInt(e.target.value, 10) || 0 })}
+                  onBlur={() => patchVoice({ autoReleaseMinutes: Math.max(1, voice.autoReleaseMinutes) })} />
+                <span>min</span>
+              </div>
+            </div>
+
+            <div className="form-row">
               <label>Output:</label>
               <div className="input-with-btn">
                 <input value={voice.outDir} onChange={e => patchVoice({ outDir: e.target.value })} />

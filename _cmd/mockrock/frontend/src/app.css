@@ -1042,6 +1042,22 @@ audio {
   width: 80px;
 }
 
+.auto-release {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #888;
+}
+
+.form-row .auto-release input[type="checkbox"] {
+  width: auto;
+}
+
+.form-row .auto-release input[type="number"] {
+  width: 80px;
+}
+
 
 /* Voice: toolbar */
 .voice-person-select {

@@ -67,7 +67,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | 場所 | 内容 |
 |----------|------|
 | `settings.json` の `persons` | 人物の配列。`refWavs` は `{path, hash, size}`（旧形式はパス文字列で、読み込み時に変換・起動時にハッシュ補完） |
-| `settings.json` の `voice` | `host` / `port` / `outDir` / `serverDir` / `uv` / `syncExtra`。変更時のみ書き込む（初回は存在しない） |
+| `settings.json` の `voice` | `host` / `port` / `outDir` / `serverDir` / `uv` / `syncExtra` / `autoRelease` / `autoReleaseMinutes`（既定 ON・30 分）。変更時のみ書き込む（初回は存在しない） |
 | `voices\` | 生成した WAV の既定の出力先。`YYYYMMDD_HHMMSSmmm_人物_台詞.wav` |
 
 ブラウザ側 `localStorage`: `mockrock.volume`（マスタ音量）、`mockrock.voice.person`（選択中の人物）。
@@ -95,6 +95,10 @@ Go 側の公開メソッドはすべて bindings になる。内部用は小文�
 - **一覧のデータを壊さない**: `AddFile` は `LostFiles` がある間は保存しない（`Refresh` と同じ規則）。
   削除（`DeleteVoice`）は **このセッションで生成したファイルだけ**、しかもごみ箱へ移すだけ。一覧へはコピーで追加するので、カード削除で一覧側は消えない
 - **サーバを孤児にしない**: uv → python → python と子孫ができる。uv の PID だけ殺すと残るので Job Object（`KILL_ON_JOB_CLOSE`）でまとめて扱い、mockrock 終了時（`ServiceShutdown`）・異常終了時も消える
+- **使っていないサーバを持ち続けない**: 自動解放（⚙ の Auto release、既定 ON・30 分）。最後に **Generate を押した時刻**から
+  数えて、このアプリから起動した running のサーバを Stop する（external は止められないので何もしない）。生成中なら終わるまで待つ。
+  設定を変えると最後の Generate から数え直し、サーバが止まると数えるのをやめる（次に起動したサーバは Generate するまで止めない）。
+  止めたときはコンソールに `[mockrock] auto release: …` を出す
 - **ポート衝突を避ける**: 既に応答するサーバがあれば Start しない（external として使う）
 - **人物のパスが古くならない**: Rename Files の対応表で置換し、外部でのリネーム・移動は生成時にハッシュで探し直す
 - **GPU が足りないときは CPU に落ちない**: `cuda` 指定で CUDA が無ければ Irodori-TTS がエラーを返す。

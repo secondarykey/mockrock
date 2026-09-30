@@ -82,7 +82,8 @@ const PERSON_KEY = 'mockrock.voice.person'
 // active でないとき（List タブ）は隠すだけで、状態（生成履歴など）は残す
 // listDir は開いている一覧のディレクトリ（未オープンなら空）。一覧への追加先になる
 export default function VoiceView({ active, listDir }: { active: boolean, listDir: string }) {
-  const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '' })
+  const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '',
+    autoRelease: false, autoReleaseMinutes: 0 })
   const [loaded, setLoaded] = useState(false)
   const server = useServer(config.host, config.port, loaded)
 
