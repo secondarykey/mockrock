@@ -27,6 +27,10 @@ type VoiceConfig struct {
 	UV string `json:"uv"`
 	// SyncExtra は uv sync --extra に渡す値
 	SyncExtra string `json:"syncExtra"`
+	// AutoRelease は最後の Generate から AutoReleaseMinutes 分たったら、このアプリから起動したサーバを止める
+	// （VRAM などを持ち続けないように）
+	AutoRelease        bool `json:"autoRelease"`
+	AutoReleaseMinutes int  `json:"autoReleaseMinutes"`
 }
 
 // ServerStatus はこのアプリから起動したサーバの状態
@@ -68,6 +72,9 @@ type VoiceService struct {
 	cancel context.CancelFunc
 	// generated はこのセッションで作成した音声（削除を許すのはこれだけ）
 	generated map[string]struct{}
+	// lastGenerate は最後に Generate した時刻（サーバが止まったら空に戻す）。自動解放はここから数える
+	lastGenerate time.Time
+	releaseTimer *time.Timer
 
 	running atomic.Bool
 }
@@ -94,6 +101,9 @@ func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*Vo
 			Port:      tts.DefaultPort,
 			OutDir:    filepath.Join(base, "voices"),
 			SyncExtra: "cu128",
+
+			AutoRelease:        true,
+			AutoReleaseMinutes: 30,
 		},
 	}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -112,6 +122,13 @@ func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*Vo
 		application.Get().Event.Emit("voice-server-log", line)
 	}
 	s.server.OnState = func(state string, err error) {
+		if state == tts.StateStopped {
+			// 次に起動したサーバを前回の Generate の時刻で止めないように
+			s.mu.Lock()
+			s.lastGenerate = time.Time{}
+			s.armRelease()
+			s.mu.Unlock()
+		}
 		st := ServerStatus{State: state}
 		if err != nil {
 			st.Error = err.Error()
@@ -135,6 +152,7 @@ func (s *VoiceService) SetConfig(cfg VoiceConfig) error {
 		return nil
 	}
 	s.config = cfg
+	s.armRelease()
 	err := s.settings.Save("voice", cfg)
 	s.mu.Unlock()
 	application.Get().Event.Emit("voice-config-changed", cfg)
@@ -201,7 +219,7 @@ func (s *VoiceService) SelectServerDirectory() (string, error) {
 // SelectUVBinary は uv の実行ファイルをダイアログで選択する
 func (s *VoiceService) SelectUVBinary() (string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Executable", "*.exe")
+	dlg.AddFilter(T("go.filter.executable"), "*.exe")
 	return dlg.PromptForSingleSelection()
 }
 
@@ -225,7 +243,7 @@ func (s *VoiceService) CheckServer() bool {
 // VRAM が足りずに遅くなった状態から、他のアプリを終了した後に戻すためのもの
 func (s *VoiceService) ClearCache() error {
 	if s.running.Load() {
-		return fmt.Errorf("generating")
+		return errorT("go.error.generating")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -245,7 +263,7 @@ func (s *VoiceService) ListPersons() []tts.Person {
 func (s *VoiceService) SavePerson(p tts.Person) (tts.Person, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	if p.Name == "" {
-		return tts.Person{}, fmt.Errorf("name is required")
+		return tts.Person{}, errorT("go.error.nameRequired")
 	}
 	p.Seed = strings.TrimSpace(p.Seed)
 	for i := range p.RefWavs {
@@ -283,8 +301,8 @@ func (s *VoiceService) DeletePerson(id string) error {
 // SelectRefWavs は参照音声をダイアログで選択する
 func (s *VoiceService) SelectRefWavs() ([]string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Audio", "*.wav;*.ogg;*.mp3;*.flac")
-	dlg.AddFilter("All Files", "*.*")
+	dlg.AddFilter(T("go.filter.audio"), "*.wav;*.ogg;*.mp3;*.flac")
+	dlg.AddFilter(T("go.filter.all"), "*.*")
 	return dlg.PromptForMultipleSelection()
 }
 
@@ -299,11 +317,11 @@ func (s *VoiceService) SelectOutputDirectory() (string, error) {
 func (s *VoiceService) Generate(req VoiceRequest) error {
 
 	if strings.TrimSpace(req.Text) == "" {
-		return fmt.Errorf("text is required")
+		return errorT("go.error.textRequired")
 	}
 	person, ok := s.store.Get(req.PersonID)
 	if !ok {
-		return fmt.Errorf("person is required")
+		return errorT("go.error.personRequired")
 	}
 
 	// 参照音声がリネーム・移動されていればハッシュで引き当て直し、人物にも反映する
@@ -318,7 +336,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	}
 
 	if !s.running.CompareAndSwap(false, true) {
-		return fmt.Errorf("already running")
+		return errorT("go.error.alreadyRunning")
 	}
 
 	cfg := s.GetConfig()
@@ -326,6 +344,8 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.mu.Lock()
 	s.cancel = cancel
+	s.lastGenerate = time.Now()
+	s.armRelease()
 	s.mu.Unlock()
 
 	treq := tts.DefaultRequest()
@@ -374,7 +394,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 			}
 		}
 		if stopped {
-			err = fmt.Errorf("stopped")
+			err = errorT("go.error.stopped")
 		}
 		app.Event.Emit("voice-complete", map[string]any{
 			"error": err.Error(),
@@ -382,6 +402,53 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	}()
 
 	return nil
+}
+
+// releaseAt は自動解放する時刻を返す（しないときは false。s.mu を持って呼ぶ）
+func (s *VoiceService) releaseAt() (time.Time, bool) {
+	if !s.config.AutoRelease || s.config.AutoReleaseMinutes <= 0 || s.lastGenerate.IsZero() {
+		return time.Time{}, false
+	}
+	return s.lastGenerate.Add(time.Duration(s.config.AutoReleaseMinutes) * time.Minute), true
+}
+
+// armRelease は自動解放のタイマーを、最後の Generate と今の設定から掛け直す（s.mu を持って呼ぶ）
+func (s *VoiceService) armRelease() {
+	if s.releaseTimer != nil {
+		s.releaseTimer.Stop()
+		s.releaseTimer = nil
+	}
+	if at, ok := s.releaseAt(); ok {
+		s.releaseTimer = time.AfterFunc(max(time.Until(at), 0), s.autoRelease)
+	}
+}
+
+// autoRelease は自動解放の時刻になったらサーバを止める。
+// 止めるのはこのアプリから起動して running のサーバだけ（external は止められない）
+func (s *VoiceService) autoRelease() {
+	s.mu.Lock()
+	// 発火と同時に Generate や設定の変更で掛け直されていれば、そちらに任せる
+	at, ok := s.releaseAt()
+	if !ok || time.Now().Before(at) {
+		s.mu.Unlock()
+		return
+	}
+	if s.running.Load() {
+		// 生成中は止めない。終わるまで少しずつ待つ
+		s.releaseTimer = time.AfterFunc(time.Minute, s.autoRelease)
+		s.mu.Unlock()
+		return
+	}
+	minutes := s.config.AutoReleaseMinutes
+	s.mu.Unlock()
+
+	if s.server.State() != tts.StateRunning {
+		return
+	}
+	s.server.Log(fmt.Sprintf("[mockrock] auto release: %d min since the last generate", minutes))
+	if err := s.server.Stop(); err != nil {
+		s.server.Log("[mockrock] auto release: " + err.Error())
+	}
 }
 
 // loadWatchInterval は生成中にサーバのメモリや他のプロセスの負荷を調べる間隔
@@ -430,7 +497,7 @@ func (s *VoiceService) DeleteVoice(path string) error {
 	_, ok := s.generated[path]
 	s.mu.Unlock()
 	if !ok {
-		return fmt.Errorf("not a generated voice: %s", filepath.Base(path))
+		return errorT("go.error.notGenerated", "name", filepath.Base(path))
 	}
 	if err := moveToTrash(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {

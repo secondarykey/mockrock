@@ -1,4 +1,5 @@
 import { useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useVolume } from '../volume'
 import Waveform from './Waveform'
 
@@ -23,6 +24,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
   const audioRef = useRef<HTMLAudioElement>(null)
   const gapTimerRef = useRef<number | null>(null)
   const { volume, setVolume } = useVolume()
+  const { t } = useTranslation()
 
   useImperativeHandle(ref, () => ({
     play: () => { audioRef.current?.play() },
@@ -101,7 +103,7 @@ const Player = forwardRef<PlayerHandle, Props>(({ url, fileName, loop, loopGap, 
   if (!url) {
     return (
       <div className="player">
-        <div className="player-empty">Select a file to play</div>
+        <div className="player-empty">{t('player.empty')}</div>
         {children}
       </div>
     )

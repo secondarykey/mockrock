@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import * as VoiceService from '@bindings/voiceservice.js'
 import Modal from './Modal'
 import { ServerHandle } from './useServer'
@@ -39,6 +40,7 @@ const gb = (b: number) => (b / 2 ** 30).toFixed(2) + ' GB'
 
 // Irodori-TTS サーバの状態・起動停止と出力（コンソール）。設定は設定画面（⚙）で行う
 export default function ServerDialog({ server, canStart, onClose }: Props) {
+  const { t } = useTranslation()
   const logRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
   const [info, setInfo] = useState<ServerInfo | null>(null)
@@ -71,18 +73,18 @@ export default function ServerDialog({ server, canStart, onClose }: Props) {
   return (
     <Modal
       className="server-dialog"
-      title={<>Server <ServerState state={state} /></>}
+      title={<>{t('server.title')} <ServerState state={state} /></>}
       onClose={onClose}
     >
       <div className="server-dialog-body">
         <div className="server-actions">
           {busy ? (
-            <button className="stop-btn" onClick={server.stop} disabled={state === 'stopping'}>Stop</button>
+            <button className="stop-btn" onClick={server.stop} disabled={state === 'stopping'}>{t('common.stop')}</button>
           ) : (
             <button className="primary" onClick={server.start}
-              disabled={!canStart || state === 'external'}>Start</button>
+              disabled={!canStart || state === 'external'}>{t('common.start')}</button>
           )}
-          <button onClick={server.sync} disabled={locked || !canStart}>Sync</button>
+          <button onClick={server.sync} disabled={locked || !canStart}>{t('server.sync')}</button>
           {server.error && <span className="server-error">{server.error}</span>}
         </div>
 
@@ -97,26 +99,27 @@ export default function ServerDialog({ server, canStart, onClose }: Props) {
 }
 
 function ServerInfoView({ info }: { info: ServerInfo }) {
+  const { t } = useTranslation()
   const p = info.process
   const total = p ? p.dedicated + p.shared : 0
   const ratio = total > 0 ? p!.shared / total : 0
   return (
     <dl className="server-info">
-      <dt>URL</dt>
+      <dt>{t('server.url')}</dt>
       <dd>{info.url}</dd>
-      <dt>Directory</dt>
+      <dt>{t('server.directory')}</dt>
       <dd title={info.dir}>{info.dir || '-'}</dd>
-      <dt>Model</dt>
+      <dt>{t('server.model')}</dt>
       <dd>{info.model}</dd>
-      <dt>Process</dt>
-      <dd>{p ? `${p.name} (PID ${p.pid})` : '-'}</dd>
-      <dt>GPU memory</dt>
+      <dt>{t('server.process')}</dt>
+      <dd>{p ? t('server.processValue', { name: p.name, pid: p.pid }) : '-'}</dd>
+      <dt>{t('server.gpuMemory')}</dt>
       <dd>
         {p?.hasMemory ? (
           <>
-            VRAM {gb(p.dedicated)} + shared {gb(p.shared)}{' '}
+            {t('server.memoryValue', { dedicated: gb(p.dedicated), shared: gb(p.shared) })}{' '}
             <span className={total >= MIN_LOADED && ratio >= SPILL_RATIO ? 'server-info-spill' : undefined}
-              title="Share placed in system memory. It gets slower when this is high while generating.">
+              title={t('server.spillTitle')}>
               ({Math.round(ratio * 100)}%)
             </span>
           </>

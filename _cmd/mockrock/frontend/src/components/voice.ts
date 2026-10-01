@@ -24,6 +24,9 @@ export interface VoiceConfig {
   serverDir: string
   uv: string
   syncExtra: string
+  // 最後の Generate から autoReleaseMinutes 分たったら、このアプリから起動したサーバを止める
+  autoRelease: boolean
+  autoReleaseMinutes: number
 }
 
 export const emptyPerson = (): Person => ({

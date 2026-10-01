@@ -34,6 +34,8 @@ stopped ──Start──> starting ──API 応答──> running
 - `starting → running` は 1 秒ごとの Ping で判定（`waitReady`）。起動は約 6 秒
 - 異常終了時は `voice-server-state` の `error` に理由が入る
 - フロントは Go の状態に加えて、stopped でも接続先が応答すれば `external` と表示する（`useServer`）
+- 自動解放（`VoiceService.armRelease` / `autoRelease`）: 最後の Generate から `autoReleaseMinutes` 分で `running → stopping`。
+  タイマーは Generate・SetConfig・stopped への遷移で掛け直し、発火時にも期限を確かめ直す（掛け直しと同時に発火しても誤って止めない）
 
 ## ログ
 
@@ -41,7 +43,7 @@ stopped ──Start──> starting ──API 応答──> running
 - `\r` も行区切りにしている（tqdm などの進捗が 1 行ずつ出る）。ANSI エスケープは除去
 - 起動コマンドを `> uv.exe run ...` として先頭に記録し、終了時は `exited` / `exited: <理由>`
 - mockrock からも `Server.Log` で `[mockrock] …` の行を足す: 生成ごとの負荷の要約（`generate`）、注意（`warning`）、
-  Clear cache の前後のメモリ（`clear cache`）。external のサーバでも同じ所に出る（ログはプロセスではなく `Server` が持つ）
+  Clear cache の前後のメモリ（`clear cache`）、自動解放（`auto release`）。external のサーバでも同じ所に出る（ログはプロセスではなく `Server` が持つ）
 
 ## Windows でのプロセス管理
 

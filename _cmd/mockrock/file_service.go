@@ -56,7 +56,7 @@ func (s *FileService) OpenDirectory(dir string) (*RefreshResult, error) {
 	//読込と同時にファイルシステムと照合する（リネームはハッシュで追跡される）
 	lf, err := audio.InitListFile(dir)
 	if err != nil && !errors.Is(err, audio.ErrRegister) && !errors.Is(err, audio.ErrLost) {
-		return nil, fmt.Errorf("open list: %w", err)
+		return nil, fmt.Errorf("%s: %w", T("go.error.openList"), err)
 	}
 
 	s.dataMu.Lock()
@@ -68,7 +68,7 @@ func (s *FileService) OpenDirectory(dir string) (*RefreshResult, error) {
 	//欠落ファイルがなければ差分を保存する
 	if !errors.Is(err, audio.ErrLost) && len(lf.NewFiles) > 0 {
 		if serr := lf.Save(); serr != nil {
-			return nil, fmt.Errorf("save list: %w", serr)
+			return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), serr)
 		}
 	}
 
@@ -81,12 +81,12 @@ func (s *FileService) Refresh() (*RefreshResult, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return nil, fmt.Errorf("no directory opened")
+		return nil, errorT("go.error.noDirectory")
 	}
 
 	err := s.listFile.Refresh()
 	if err != nil && !errors.Is(err, audio.ErrRegister) && !errors.Is(err, audio.ErrLost) {
-		return nil, fmt.Errorf("refresh: %w", err)
+		return nil, fmt.Errorf("%s: %w", T("go.error.refresh"), err)
 	}
 
 	s.registerAllowed()
@@ -94,7 +94,7 @@ func (s *FileService) Refresh() (*RefreshResult, error) {
 	//欠落ファイルがある場合は保存しない（保存すると欠落分の記録が消えるため）
 	if !errors.Is(err, audio.ErrLost) {
 		if serr := s.listFile.Save(); serr != nil {
-			return nil, fmt.Errorf("save list: %w", serr)
+			return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), serr)
 		}
 	}
 
@@ -117,7 +117,7 @@ func (s *FileService) renameFiles(renames map[string]string) ([]FileInfo, error)
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return nil, fmt.Errorf("no directory opened")
+		return nil, errorT("go.error.noDirectory")
 	}
 
 	dir := s.listFile.Dir()
@@ -134,7 +134,7 @@ func (s *FileService) renameFiles(renames map[string]string) ([]FileInfo, error)
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("rename: %w", err)
+		return nil, fmt.Errorf("%s: %w", T("go.error.rename"), err)
 	}
 
 	s.registerAllowed()
@@ -206,10 +206,10 @@ func (s *FileService) GetFileURL(index int) (string, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return "", fmt.Errorf("no directory opened")
+		return "", errorT("go.error.noDirectory")
 	}
 	if index < 0 || index >= len(s.listFile.Lines) {
-		return "", fmt.Errorf("index out of range")
+		return "", errorT("go.error.indexOutOfRange")
 	}
 	line := s.listFile.Lines[index]
 	path := filepath.Join(s.listFile.Dir(), line.FileName)
@@ -222,7 +222,7 @@ func (s *FileService) AddFile(src, text string) (*FileInfo, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return nil, fmt.Errorf("no directory opened")
+		return nil, errorT("go.error.noDirectory")
 	}
 
 	if _, err := s.listFile.Add(src, text); err != nil {
@@ -233,7 +233,7 @@ func (s *FileService) AddFile(src, text string) (*FileInfo, error) {
 	//欠落ファイルがある場合は保存しない（保存すると欠落分の記録が消えるため）
 	if len(s.listFile.LostFiles) == 0 {
 		if err := s.listFile.Save(); err != nil {
-			return nil, fmt.Errorf("save list: %w", err)
+			return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), err)
 		}
 	}
 
@@ -247,10 +247,10 @@ func (s *FileService) UpdateValue(index int, value string) error {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return fmt.Errorf("no directory opened")
+		return errorT("go.error.noDirectory")
 	}
 	if index < 0 || index >= len(s.listFile.Lines) {
-		return fmt.Errorf("index out of range")
+		return errorT("go.error.indexOutOfRange")
 	}
 	s.listFile.Lines[index].Text = value
 
@@ -262,7 +262,7 @@ func (s *FileService) Save() error {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return fmt.Errorf("no directory opened")
+		return errorT("go.error.noDirectory")
 	}
 	return s.listFile.Save()
 }
@@ -271,10 +271,10 @@ func (s *FileService) ToggleFavorite(index int) (bool, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return false, fmt.Errorf("no directory opened")
+		return false, errorT("go.error.noDirectory")
 	}
 	if index < 0 || index >= len(s.listFile.Lines) {
-		return false, fmt.Errorf("index out of range")
+		return false, errorT("go.error.indexOutOfRange")
 	}
 	s.listFile.Lines[index].Favorite = !s.listFile.Lines[index].Favorite
 
@@ -310,12 +310,12 @@ func (s *FileService) FilePaths(indexes []int) ([]string, error) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
-		return nil, fmt.Errorf("no directory opened")
+		return nil, errorT("go.error.noDirectory")
 	}
 	paths := make([]string, 0, len(indexes))
 	for _, i := range indexes {
 		if i < 0 || i >= len(s.listFile.Lines) {
-			return nil, fmt.Errorf("index out of range")
+			return nil, errorT("go.error.indexOutOfRange")
 		}
 		paths = append(paths, filepath.Join(s.listFile.Dir(), s.listFile.Lines[i].FileName))
 	}

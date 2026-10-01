@@ -47,10 +47,10 @@ func moveToTrash(path string) error {
 	}
 	r, _, _ := procSHFileOperationW.Call(uintptr(unsafe.Pointer(&op)))
 	if r != 0 {
-		return fmt.Errorf("move to recycle bin failed (0x%x)", r)
+		return errorT("go.error.trashFailed", "code", fmt.Sprintf("%x", r))
 	}
 	if op.fAnyOperationsAborted != 0 {
-		return fmt.Errorf("move to recycle bin aborted")
+		return errorT("go.error.trashAborted")
 	}
 	return nil
 }

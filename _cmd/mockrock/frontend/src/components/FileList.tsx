@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import * as FileService from '@bindings/fileservice.js'
 
 interface FileInfo {
@@ -39,6 +40,7 @@ export default function FileList({
   sortKey, sortDir, onSortChange,
   onSelect, onPlay, onValueChange, onFavoriteChange,
 }: Props) {
+  const { t } = useTranslation()
   const [editingIndex, setEditingIndex] = useState<number>(-1)
   const [editValue, setEditValue] = useState<string>('')
 
@@ -68,7 +70,7 @@ export default function FileList({
   }
 
   if (sortedFiles.length === 0) {
-    return <div className="file-list-empty">Open a directory to get started</div>
+    return <div className="file-list-empty">{t('list.empty')}</div>
   }
 
   return (
@@ -78,10 +80,10 @@ export default function FileList({
           <tr>
             <th className="col-play"></th>
             <th className="col-fav sortable" onClick={() => onSortChange('fav')}>{sortIndicator('fav')}</th>
-            <th className="col-no sortable" onClick={() => onSortChange('no')}>No{sortIndicator('no')}</th>
-            <th className="col-name sortable" onClick={() => onSortChange('name')}>File{sortIndicator('name')}</th>
-            <th className="col-dur sortable" onClick={() => onSortChange('dur')}>Dur{sortIndicator('dur')}</th>
-            <th className="col-value sortable" onClick={() => onSortChange('text')}>Text{sortIndicator('text')}</th>
+            <th className="col-no sortable" onClick={() => onSortChange('no')}>{t('list.colNo')}{sortIndicator('no')}</th>
+            <th className="col-name sortable" onClick={() => onSortChange('name')}>{t('list.colFile')}{sortIndicator('name')}</th>
+            <th className="col-dur sortable" onClick={() => onSortChange('dur')}>{t('list.colDur')}{sortIndicator('dur')}</th>
+            <th className="col-value sortable" onClick={() => onSortChange('text')}>{t('list.colText')}{sortIndicator('text')}</th>
           </tr>
         </thead>
         <tbody>

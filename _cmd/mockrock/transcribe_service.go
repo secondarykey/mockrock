@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"path/filepath"
 	"sync/atomic"
@@ -56,14 +55,14 @@ func (s *TranscribeService) GetConfig() TranscribeConfig {
 
 func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 	if s.config.Model == "" {
-		return "", fmt.Errorf("model path is required")
+		return "", errorT("go.error.modelPathRequired")
 	}
 	dir, names := s.fileSvc.fileNames()
 	if names == nil {
-		return "", fmt.Errorf("no directory opened")
+		return "", errorT("go.error.noDirectory")
 	}
 	if index < 0 || index >= len(names) {
-		return "", fmt.Errorf("index out of range")
+		return "", errorT("go.error.indexOutOfRange")
 	}
 
 	oggPath := filepath.Join(dir, names[index])
@@ -85,14 +84,14 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 
 func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 	if s.config.Model == "" {
-		return fmt.Errorf("model path is required")
+		return errorT("go.error.modelPathRequired")
 	}
 	dir, names := s.fileSvc.fileNames()
 	if names == nil {
-		return fmt.Errorf("no directory opened")
+		return errorT("go.error.noDirectory")
 	}
 	if s.running.Load() {
-		return fmt.Errorf("already running")
+		return errorT("go.error.alreadyRunning")
 	}
 
 	if startIndex < 0 || startIndex >= len(names) {
@@ -169,12 +168,12 @@ func (s *TranscribeService) StopTranscribe() {
 
 func (s *TranscribeService) SelectModelFile() (string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Whisper Model", "*.bin")
+	dlg.AddFilter(T("go.filter.whisperModel"), "*.bin")
 	return dlg.PromptForSingleSelection()
 }
 
 func (s *TranscribeService) SelectWhisperBinary() (string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Executable", "*.exe")
+	dlg.AddFilter(T("go.filter.executable"), "*.exe")
 	return dlg.PromptForSingleSelection()
 }

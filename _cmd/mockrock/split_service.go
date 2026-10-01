@@ -80,15 +80,15 @@ func (s *SplitService) GetConfig() SplitConfig {
 // SelectMovieFile は切り出す動画をダイアログで選択する
 func (s *SplitService) SelectMovieFile() (string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Movie", "*.mp4;*.m4v;*.mkv;*.mov;*.avi;*.wmv;*.ts")
-	dlg.AddFilter("All Files", "*.*")
+	dlg.AddFilter(T("go.filter.movie"), "*.mp4;*.m4v;*.mkv;*.mov;*.avi;*.wmv;*.ts")
+	dlg.AddFilter(T("go.filter.all"), "*.*")
 	return dlg.PromptForSingleSelection()
 }
 
 // SelectFFmpegBinary はffmpegの実行ファイルをダイアログで選択する
 func (s *SplitService) SelectFFmpegBinary() (string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Executable", "*.exe")
+	dlg.AddFilter(T("go.filter.executable"), "*.exe")
 	return dlg.PromptForSingleSelection()
 }
 
@@ -114,7 +114,7 @@ func (s *SplitService) ExistingOutputCount(outDir string) (int, error) {
 	}
 	olds, err := split.ExistingOutputs(outDir)
 	if err != nil {
-		return 0, fmt.Errorf("existing outputs: %w", err)
+		return 0, fmt.Errorf("%s: %w", T("go.error.existingOutputs"), err)
 	}
 	return len(olds), nil
 }
@@ -124,15 +124,15 @@ func (s *SplitService) ExistingOutputCount(outDir string) (int, error) {
 func (s *SplitService) SplitMovie(moviePath, outDir string, force bool) error {
 
 	if moviePath == "" {
-		return fmt.Errorf("movie path is required")
+		return errorT("go.error.moviePathRequired")
 	}
 	if s.running.Load() {
-		return fmt.Errorf("already running")
+		return errorT("go.error.alreadyRunning")
 	}
 
 	tcfg := s.transcribeSvc.GetConfig()
 	if tcfg.Model == "" {
-		return fmt.Errorf("model path is required")
+		return errorT("go.error.modelPathRequired")
 	}
 
 	if outDir == "" {

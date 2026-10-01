@@ -12,7 +12,7 @@
 App.tsx
  ├─ ツールバー: [List | TTS] タブ ─ <MasterVolume/> ─ ⚙（画面によらずこれだけ）
  ├─ SettingsDialog: Transcribe（whisper）/ Movie Import（ffmpeg）/ TTS Server（Host / Port / Irodori-TTS / uv /
- │    Extra / Output）。起動の設定は自前のサーバが止まっている間だけ変えられる
+ │    Extra / Auto release / Output）。起動の設定は自前のサーバが止まっている間だけ変えられる（Auto release と Output はいつでも）
  └─ voiceMode で切り替え。VoiceView は一度開いたら隠すだけ（active=false で display:none）、一覧画面は List のときだけ描く
 
 VoiceView.tsx

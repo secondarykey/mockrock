@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Events } from '@wailsio/runtime'
+import { useTranslation } from 'react-i18next'
 import * as FileService from '@bindings/fileservice.js'
 import FileList, { SortKey, SortDir } from './components/FileList'
 import Player, { PlayerHandle } from './components/Player'
@@ -37,6 +38,7 @@ function sortFiles(files: FileInfo[], key: SortKey, dir: SortDir): FileInfo[] {
 }
 
 function App() {
+  const { t } = useTranslation()
   const [files, setFiles] = useState<FileInfo[]>([])
   const [selectedIndex, setSelectedIndex] = useState<number>(-1)
   const [playingIndex, setPlayingIndex] = useState<number>(-1)
@@ -78,15 +80,18 @@ function App() {
     }
   }, [])
 
-  const [notice, setNotice] = useState('')
+  // 開いた・読み直したときに増えた／見つからないファイルの数（言語を切り替えても訳し直せるよう数で持つ）
+  const [notice, setNotice] = useState({ newFiles: 0, lostFiles: 0 })
 
   const applyRefreshResult = (result: any) => {
     setFiles((result?.files ?? []) as any)
-    const parts: string[] = []
-    if (result?.newFiles?.length) parts.push(`New: ${result.newFiles.length}`)
-    if (result?.lostFiles?.length) parts.push(`Missing: ${result.lostFiles.length} (entries kept until next save)`)
-    setNotice(parts.join(' / '))
+    setNotice({ newFiles: result?.newFiles?.length ?? 0, lostFiles: result?.lostFiles?.length ?? 0 })
   }
+
+  const noticeText = [
+    notice.newFiles ? t('list.newFiles', { count: notice.newFiles }) : '',
+    notice.lostFiles ? t('list.missingFiles', { count: notice.lostFiles }) : '',
+  ].filter(Boolean).join(' / ')
 
   const resetSelection = () => {
     setSelectedIndex(-1)
@@ -140,11 +145,11 @@ function App() {
       const result = await FileService.RenameFiles()
       if (result) setFiles(result as any)
       resetSelection()
-      setSaveMessage('Renamed')
+      setSaveMessage('renamed')
       setTimeout(() => setSaveMessage(''), 2000)
     } catch (e) {
       console.error(e)
-      setSaveMessage('Rename failed')
+      setSaveMessage('renameFailed')
       setTimeout(() => setSaveMessage(''), 3000)
     }
   }
@@ -228,16 +233,17 @@ function App() {
     setFiles(prev => prev.map(f => f.index === index ? { ...f, favorite } : f))
   }, [])
 
-  const [saveMessage, setSaveMessage] = useState('')
+  // 保存・リネームの結果（list.* のキー）
+  const [saveMessage, setSaveMessage] = useState<'' | 'saved' | 'saveFailed' | 'renamed' | 'renameFailed'>('')
 
   const handleSave = async () => {
     try {
       await FileService.Save()
-      setSaveMessage('Saved')
+      setSaveMessage('saved')
       setTimeout(() => setSaveMessage(''), 2000)
     } catch (e) {
       console.error(e)
-      setSaveMessage('Save failed')
+      setSaveMessage('saveFailed')
       setTimeout(() => setSaveMessage(''), 3000)
     }
   }
@@ -309,12 +315,12 @@ function App() {
     <div className="app">
       <header className="toolbar">
         <nav className="mode-tabs">
-          <button className={voiceMode ? '' : 'active'} onClick={() => setVoiceMode(false)}>List</button>
+          <button className={voiceMode ? '' : 'active'} onClick={() => setVoiceMode(false)}>{t('toolbar.list')}</button>
           <button className={voiceMode ? 'active' : ''} disabled={continuousMode}
-            onClick={() => { setVoiceMode(true); setVoiceOpened(true) }}>TTS</button>
+            onClick={() => { setVoiceMode(true); setVoiceOpened(true) }}>{t('toolbar.tts')}</button>
         </nav>
         <MasterVolume />
-        <button className="settings-btn" onClick={() => setSettingsOpen(true)} title="Settings">⚙</button>
+        <button className="settings-btn" onClick={() => setSettingsOpen(true)} title={t('toolbar.settings')}>⚙</button>
       </header>
 
       {voiceOpened && <VoiceView active={voiceMode} listDir={dir} />}
@@ -330,15 +336,15 @@ function App() {
         <div className="left-panel">
           {/* 一覧の操作: 上に読み込み・絞り込み、下にファイルへの書き込み */}
           <div className="action-bar list-bar">
-            <button onClick={handleSelectDir}>Open Directory</button>
-            <button onClick={() => setMovieImportOpen(true)} disabled={continuousMode}>Movie Import</button>
-            <button onClick={handleRefresh} disabled={!dir}>Refresh</button>
-            <span className="dir-path" title={dir}>{dir || 'No directory selected'}</span>
-            {notice && <span className="notice">{notice}</span>}
+            <button onClick={handleSelectDir}>{t('list.openDirectory')}</button>
+            <button onClick={() => setMovieImportOpen(true)} disabled={continuousMode}>{t('list.movieImport')}</button>
+            <button onClick={handleRefresh} disabled={!dir}>{t('list.refresh')}</button>
+            <span className="dir-path" title={dir}>{dir || t('list.noDirectory')}</span>
+            {noticeText && <span className="notice">{noticeText}</span>}
             <div className="search-box">
               <input
                 type="text"
-                placeholder="Search..."
+                placeholder={t('common.search')}
                 value={filterText}
                 onChange={e => setFilterText(e.target.value)}
               />
@@ -366,12 +372,12 @@ function App() {
             {!continuousMode && (
               <button onClick={handleRename} disabled={files.length === 0}
                 className={renameArmed ? 'danger-armed-btn' : ''}>
-                {renameArmed ? 'Confirm Rename?' : 'Rename Files'}
+                {renameArmed ? t('list.confirmRename') : t('list.renameFiles')}
               </button>
             )}
             <span className="toolbar-spacer" />
-            {saveMessage && <span className="save-message">{saveMessage}</span>}
-            <button onClick={handleSave} disabled={files.length === 0}>Save</button>
+            {saveMessage && <span className="save-message">{t(`list.${saveMessage}`)}</span>}
+            <button onClick={handleSave} disabled={files.length === 0}>{t('common.save')}</button>
           </div>
         </div>
         <div className="right-panel">
@@ -388,10 +394,10 @@ function App() {
               <div className="action-bar">
                 <button onClick={toggleAutoPlay} disabled={files.length === 0}
                   className={autoPlayMode ? 'active-mode-btn' : ''}>
-                  {autoPlayMode ? 'Auto Play ON' : 'Auto Play'}
+                  {autoPlayMode ? t('player.autoPlayOn') : t('player.autoPlay')}
                 </button>
                 <button onClick={enterContinuousMode} disabled={files.length === 0}>
-                  Continuous Input
+                  {t('player.continuousInput')}
                 </button>
               </div>
             )}

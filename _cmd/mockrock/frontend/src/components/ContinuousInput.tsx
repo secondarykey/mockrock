@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface FileInfo {
   index: number
@@ -22,6 +23,7 @@ export default function ContinuousInput({
   files, sortedIndexes, currentIndex, loopGap,
   onLoopGapChange, onCommit, onCurrentChange, onExit,
 }: Props) {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const current = files.find(f => f.index === currentIndex)
@@ -83,13 +85,13 @@ export default function ContinuousInput({
   return (
     <div className="continuous-input">
       <div className="ci-header">
-        <span className="ci-title">Continuous Input</span>
-        <span className="ci-progress">{currentPos + 1} / {sortedIndexes.length} (done: {done})</span>
-        <button className="ci-exit" onClick={onExit}>Exit (Esc)</button>
+        <span className="ci-title">{t('continuous.title')}</span>
+        <span className="ci-progress">{t('continuous.progress', { pos: currentPos + 1, total: sortedIndexes.length, done })}</span>
+        <button className="ci-exit" onClick={onExit}>{t('continuous.exit')}</button>
       </div>
 
       <div className="ci-gap-setting">
-        <label>Repeat gap:</label>
+        <label>{t('continuous.repeatGap')}</label>
         <input
           type="number"
           min="0"
@@ -99,7 +101,7 @@ export default function ContinuousInput({
           onChange={e => onLoopGapChange(parseFloat(e.target.value) || 0)}
           className="ci-gap-input"
         />
-        <span>s</span>
+        <span>{t('continuous.seconds')}</span>
       </div>
 
       <div className="ci-current">
@@ -112,11 +114,11 @@ export default function ContinuousInput({
         value={text}
         onChange={e => setText(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Enter transcription, press Enter to confirm & next"
+        placeholder={t('continuous.placeholder')}
       />
 
       <div className="ci-help">
-        Enter: confirm & next / Ctrl+Up/Down: navigate / Esc: exit
+        {t('continuous.help')}
       </div>
     </div>
   )
