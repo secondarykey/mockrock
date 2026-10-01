@@ -83,6 +83,9 @@
     "title": "設定",
     "general": "全般",
     "uiLanguage": "表示言語:",
+    "theme": "配色:",
+    "themeLight": "ライト",
+    "themeDark": "ダーク",
     "system": "システムに合わせる",
     "transcribe": "文字起こし",
     "whisper": "Whisper CLI:",
@@ -251,7 +254,8 @@
       "refNotFound": "参照音声が見つかりません: {{name}}",
       "trashFailed": "ごみ箱へ移せませんでした (0x{{code}})",
       "trashAborted": "ごみ箱への移動が中断されました",
-      "unknownLanguage": "不明な言語です: {{code}}"
+      "unknownLanguage": "不明な言語です: {{code}}",
+      "unknownTheme": "不明な配色です: {{theme}}"
     }
   }
 }

@@ -83,6 +83,9 @@
     "title": "Settings",
     "general": "General",
     "uiLanguage": "Display language:",
+    "theme": "Theme:",
+    "themeLight": "Light",
+    "themeDark": "Dark",
     "system": "System",
     "transcribe": "Transcribe",
     "whisper": "Whisper CLI:",
@@ -251,7 +254,8 @@
       "refNotFound": "reference audio not found: {{name}}",
       "trashFailed": "move to recycle bin failed (0x{{code}})",
       "trashAborted": "move to recycle bin aborted",
-      "unknownLanguage": "unknown language: {{code}}"
+      "unknownLanguage": "unknown language: {{code}}",
+      "unknownTheme": "unknown theme: {{theme}}"
     }
   }
 }

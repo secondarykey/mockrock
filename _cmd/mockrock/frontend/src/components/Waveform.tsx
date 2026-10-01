@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState, RefObject } from 'react'
+import { themeColor, onThemeChange } from '../theme'
 
 interface Props {
   url: string
@@ -8,10 +9,6 @@ interface Props {
 // ピークは固定の分割数で一度だけ計算し、描画時に表示幅へ寄せる
 const BUCKETS = 2000
 
-const COLOR_WAVE = '#533483'
-const COLOR_PLAYED = '#9d7fd6'
-const COLOR_HEAD = '#e0e0e0'
-const COLOR_AXIS = '#0f3460'
 
 interface Peaks {
   min: Float32Array
@@ -87,9 +84,12 @@ export default function Waveform({ url, audioRef }: Props) {
       const g = canvas.getContext('2d')
       if (!g) return
       g.clearRect(0, 0, w, h)
+      // 色は配色（app.css の --wave-*）に合わせる
+      const colorWave = themeColor('--wave')
+      const colorPlayed = themeColor('--wave-played')
 
       const mid = h / 2
-      g.fillStyle = COLOR_AXIS
+      g.fillStyle = themeColor('--wave-axis')
       g.fillRect(0, Math.floor(mid), w, Math.max(1, Math.round(dpr)))
       if (!peaks) return
 
@@ -107,11 +107,11 @@ export default function Waveform({ url, audioRef }: Props) {
         }
         const top = mid - hi * amp
         const height = Math.max(1, (hi - lo) * amp)
-        g.fillStyle = x < headX ? COLOR_PLAYED : COLOR_WAVE
+        g.fillStyle = x < headX ? colorPlayed : colorWave
         g.fillRect(x, top, 1, height)
       }
       if (pos > 0) {
-        g.fillStyle = COLOR_HEAD
+        g.fillStyle = themeColor('--wave-head')
         g.fillRect(Math.min(w - 1, Math.floor(headX)), 0, Math.max(1, Math.round(dpr)), h)
       }
     }
@@ -130,6 +130,7 @@ export default function Waveform({ url, audioRef }: Props) {
 
     const ro = new ResizeObserver(draw)
     ro.observe(canvas)
+    const offTheme = onThemeChange(draw)
     el.addEventListener('play', start)
     el.addEventListener('pause', stop)
     el.addEventListener('ended', stop)
@@ -138,6 +139,7 @@ export default function Waveform({ url, audioRef }: Props) {
     if (el.paused) draw(); else start()
     return () => {
       ro.disconnect()
+      offTheme()
       el.removeEventListener('play', start)
       el.removeEventListener('pause', stop)
       el.removeEventListener('ended', stop)

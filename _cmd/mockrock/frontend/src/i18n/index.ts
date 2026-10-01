@@ -16,7 +16,7 @@ export type Language = keyof typeof resources
 
 export const languages = Object.keys(resources) as Language[]
 
-// 言語は Go 側（LanguageService）が決める。設定が無ければシステムの言語
+// 言語は Go 側（UIService）が決める。設定が無ければシステムの言語
 export function initI18n(lng: string) {
   i18n.on('languageChanged', l => { document.documentElement.lang = l })
   return i18n.use(initReactI18next).init({

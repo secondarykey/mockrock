@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import * as TranscribeService from '@bindings/transcribeservice.js'
 import * as SplitService from '@bindings/splitservice.js'
 import * as VoiceService from '@bindings/voiceservice.js'
-import * as LanguageService from '@bindings/languageservice.js'
+import * as UIService from '@bindings/uiservice.js'
 import Modal from './Modal'
 import { VoiceConfig } from './voice'
 import i18n, { languages } from '../i18n'
+import { themes, applyTheme } from '../theme'
 
 interface TranscribeConfig {
   whisper: string
@@ -31,6 +32,8 @@ export default function SettingsDialog({ onClose }: Props) {
   const { t } = useTranslation()
   // language は表示言語の設定（空ならシステムに合わせる）
   const [language, setLanguage] = useState<string | null>(null)
+  // theme は配色の設定（空ならシステムに合わせる）
+  const [theme, setTheme] = useState<string | null>(null)
   const [tc, setTc] = useState<TranscribeConfig | null>(null)
   const [split, setSplit] = useState<any>(null)
   const [voice, setVoice] = useState<VoiceConfig | null>(null)
@@ -38,7 +41,8 @@ export default function SettingsDialog({ onClose }: Props) {
   const [serverState, setServerState] = useState('stopped')
 
   useEffect(() => {
-    LanguageService.GetLanguage().then(info => setLanguage(info.setting))
+    UIService.GetLanguage().then(info => setLanguage(info.setting))
+    UIService.GetTheme().then(setTheme)
     TranscribeService.GetConfig().then(cfg => setTc(cfg as TranscribeConfig))
     SplitService.GetConfig().then(cfg => setSplit(cfg))
     VoiceService.GetConfig().then(cfg => setVoice(cfg as VoiceConfig))
@@ -61,8 +65,18 @@ export default function SettingsDialog({ onClose }: Props) {
   const changeLanguage = async (lang: string) => {
     setLanguage(lang)
     try {
-      const info = await LanguageService.SetLanguage(lang)
+      const info = await UIService.SetLanguage(lang)
       await i18n.changeLanguage(info.effective)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const changeTheme = async (value: string) => {
+    setTheme(value)
+    applyTheme(value)
+    try {
+      await UIService.SetTheme(value)
     } catch (e) {
       console.error(e)
     }
@@ -85,7 +99,7 @@ export default function SettingsDialog({ onClose }: Props) {
 
   return (
     <Modal className="settings-dialog" title={t('settings.title')} onClose={onClose}>
-      {language !== null && tc && split && voice && (
+      {language !== null && theme !== null && tc && split && voice && (
         <div className="settings-dialog-body">
           <section className="settings-section">
             <h4>{t('settings.general')}</h4>
@@ -95,6 +109,15 @@ export default function SettingsDialog({ onClose }: Props) {
                 <option value="">{t('settings.system')}</option>
                 {/* 言語名はその言語で出す（今の表示言語が読めなくても選べるように） */}
                 {languages.map(l => <option key={l} value={l}>{t('code', { lng: l })}</option>)}
+              </select>
+            </div>
+            <div className="form-row">
+              <label>{t('settings.theme')}</label>
+              <select value={theme} onChange={e => changeTheme(e.target.value)}>
+                <option value="">{t('settings.system')}</option>
+                {themes.map(th => (
+                  <option key={th} value={th}>{t(th === 'light' ? 'settings.themeLight' : 'settings.themeDark')}</option>
+                ))}
               </select>
             </div>
           </section>
