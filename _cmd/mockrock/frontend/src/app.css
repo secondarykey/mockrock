@@ -510,6 +510,16 @@ audio {
   font-size: 12px;
 }
 
+.form-row select {
+  min-width: 200px;
+  padding: 4px 8px;
+  background: #0a0a1a;
+  color: #e0e0e0;
+  border: 1px solid #333;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
 .input-with-btn {
   display: flex;
   gap: 4px;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import * as FileService from '@bindings/fileservice.js'
 import { useAudioVolume } from '../volume'
 import Modal from './Modal'
@@ -20,6 +21,7 @@ const formatDuration = (sec: number) => sec > 0 ? sec.toFixed(1) + 's' : ''
 
 // mockrock で開いている一覧から参照音声を選ぶ
 export default function RefPicker({ onSelect, onClose }: Props) {
+  const { t } = useTranslation()
   const [files, setFiles] = useState<FileInfo[]>([])
   const [dir, setDir] = useState('')
   const [filter, setFilter] = useState('')
@@ -82,16 +84,16 @@ export default function RefPicker({ onSelect, onClose }: Props) {
   return (
     <Modal
       className="ref-picker"
-      title={<>Select Reference Audio <span className="ref-picker-dir" title={dir}>{dir || 'No directory opened'}</span></>}
+      title={<>{t('refPicker.title')} <span className="ref-picker-dir" title={dir}>{dir || t('refPicker.noDirectory')}</span></>}
       onClose={onClose}
       footer={<>
-        <span className="modal-footer-spacer">{checked.size > 0 ? `${checked.size} selected` : ''}</span>
-        <button onClick={onClose}>Cancel</button>
-        <button className="primary" onClick={handleOK} disabled={checked.size === 0}>Add</button>
+        <span className="modal-footer-spacer">{checked.size > 0 ? t('refPicker.selected', { count: checked.size }) : ''}</span>
+        <button onClick={onClose}>{t('common.cancel')}</button>
+        <button className="primary" onClick={handleOK} disabled={checked.size === 0}>{t('refPicker.add')}</button>
       </>}
     >
         <div className="ref-picker-filter">
-          <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Search..." autoFocus />
+          <input value={filter} onChange={e => setFilter(e.target.value)} placeholder={t('common.search')} autoFocus />
           <label>
             <input type="checkbox" checked={favOnly} onChange={e => setFavOnly(e.target.checked)} />
             ★

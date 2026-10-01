@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import * as VoiceService from '@bindings/voiceservice.js'
 import * as FileService from '@bindings/fileservice.js'
 import Modal from './Modal'
@@ -15,6 +16,7 @@ interface Props {
 
 // 人物の作成・編集・削除
 export default function PersonDialog({ persons, initialId, onChanged, onClose }: Props) {
+  const { t } = useTranslation()
   const [draft, setDraft] = useState<Person>(() => {
     const p = persons.find(x => x.id === initialId)
     return p ? { ...p, refWavs: p.refWavs ?? [] } : emptyPerson()
@@ -29,7 +31,7 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
     FileService.GetDir().then(d => setListDir(d as string))
   }, [])
 
-  const confirmDiscard = () => !dirty || window.confirm('Discard unsaved changes?')
+  const confirmDiscard = () => !dirty || window.confirm(t('persons.confirmDiscard'))
 
   const load = (p: Person) => {
     setDraft({ ...p, refWavs: p.refWavs ?? [] })
@@ -103,19 +105,19 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
   return (
     <Modal
       className="person-dialog"
-      title="Persons"
+      title={t('persons.title')}
       onClose={handleClose}
       footer={<>
         {draft.id && (
           <button onClick={handleDelete} className={deleteArmed ? 'danger-armed-btn' : ''}>
-            {deleteArmed ? 'Confirm Delete?' : 'Delete'}
+            {deleteArmed ? t('persons.confirmDelete') : t('common.delete')}
           </button>
         )}
         <span className="modal-footer-spacer">{error && <span className="server-error">{error}</span>}</span>
-        <button onClick={handleClose}>Close</button>
+        <button onClick={handleClose}>{t('common.close')}</button>
         <button className="primary" onClick={handleSave}
           disabled={!draft.name.trim() || (!!draft.id && !dirty)}>
-          {draft.id ? 'Save' : 'Create'}
+          {draft.id ? t('common.save') : t('persons.create')}
         </button>
       </>}
     >
@@ -126,7 +128,7 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
       <div className="person-dialog-body">
         <div className="voice-person-list">
           <div className="voice-section-header">
-            <button onClick={handleNew} className={draft.id ? '' : 'active'}>New</button>
+            <button onClick={handleNew} className={draft.id ? '' : 'active'}>{t('persons.new')}</button>
           </div>
           <ul>
             {persons.map(p => (
@@ -144,22 +146,22 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
           {draft.id && <div className="voice-person-id" title="UUID v7">{draft.id}</div>}
 
           <div className="form-row">
-            <label>Name:</label>
+            <label>{t('persons.name')}</label>
             <input value={draft.name} onChange={e => update({ name: e.target.value })} autoFocus />
           </div>
 
           <div className="form-row">
-            <label>Voice caption:</label>
+            <label>{t('persons.voiceCaption')}</label>
             <textarea rows={4} value={draft.caption} onChange={e => update({ caption: e.target.value })} />
           </div>
 
           <div className="form-row">
-            <label>Seed:</label>
-            <input value={draft.seed} onChange={e => update({ seed: e.target.value })} placeholder="random" />
+            <label>{t('persons.seed')}</label>
+            <input value={draft.seed} onChange={e => update({ seed: e.target.value })} placeholder={t('persons.random')} />
           </div>
 
           <div className="form-row">
-            <label>Reference audio:</label>
+            <label>{t('persons.referenceAudio')}</label>
             <ul className="voice-ref-list">
               {draft.refWavs.map((r, i) => (
                 <li key={r.path} title={r.path}>
@@ -169,8 +171,8 @@ export default function PersonDialog({ persons, initialId, onChanged, onClose }:
               ))}
             </ul>
             <div className="voice-ref-actions">
-              <button className="voice-small-btn" onClick={() => setPickerOpen(true)} disabled={!listDir}>Select...</button>
-              <button className="voice-small-btn" onClick={handleImportRef}>Import...</button>
+              <button className="voice-small-btn" onClick={() => setPickerOpen(true)} disabled={!listDir}>{t('persons.select')}</button>
+              <button className="voice-small-btn" onClick={handleImportRef}>{t('persons.import')}</button>
             </div>
           </div>
         </div>

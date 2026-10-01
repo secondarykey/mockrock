@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Events } from '@wailsio/runtime'
+import { useTranslation } from 'react-i18next'
 import * as TranscribeService from '@bindings/transcribeservice.js'
 import * as SplitService from '@bindings/splitservice.js'
 import * as VoiceService from '@bindings/voiceservice.js'
+import * as LanguageService from '@bindings/languageservice.js'
 import Modal from './Modal'
 import { VoiceConfig } from './voice'
+import i18n, { languages } from '../i18n'
 
 interface TranscribeConfig {
   whisper: string
@@ -23,8 +26,11 @@ interface Props {
 }
 
 // アプリの設定（ツールバーの ⚙）。一度決めれば変えないものなので普段は隠しておき、
-// 変わるたびに Go 側へ送って保存する（settings.json の transcribe / split / voice）
+// 変わるたびに Go 側へ送って保存する（settings.json の ui / transcribe / split / voice）
 export default function SettingsDialog({ onClose }: Props) {
+  const { t } = useTranslation()
+  // language は表示言語の設定（空ならシステムに合わせる）
+  const [language, setLanguage] = useState<string | null>(null)
   const [tc, setTc] = useState<TranscribeConfig | null>(null)
   const [split, setSplit] = useState<any>(null)
   const [voice, setVoice] = useState<VoiceConfig | null>(null)
@@ -32,6 +38,7 @@ export default function SettingsDialog({ onClose }: Props) {
   const [serverState, setServerState] = useState('stopped')
 
   useEffect(() => {
+    LanguageService.GetLanguage().then(info => setLanguage(info.setting))
     TranscribeService.GetConfig().then(cfg => setTc(cfg as TranscribeConfig))
     SplitService.GetConfig().then(cfg => setSplit(cfg))
     VoiceService.GetConfig().then(cfg => setVoice(cfg as VoiceConfig))
@@ -51,6 +58,16 @@ export default function SettingsDialog({ onClose }: Props) {
     if (voice) VoiceService.SetConfig(voice as any).catch(console.error)
   }, [voice])
 
+  const changeLanguage = async (lang: string) => {
+    setLanguage(lang)
+    try {
+      const info = await LanguageService.SetLanguage(lang)
+      await i18n.changeLanguage(info.effective)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
   const patchTc = (p: Partial<TranscribeConfig>) => setTc(c => c && { ...c, ...p })
   const setFfmpeg = (ffmpeg: string) => setSplit((c: any) => c && { ...c, ffmpeg })
   const patchVoice = (p: Partial<VoiceConfig>) => setVoice(c => c && { ...c, ...p })
@@ -67,13 +84,25 @@ export default function SettingsDialog({ onClose }: Props) {
   const locked = serverState !== 'stopped'
 
   return (
-    <Modal className="settings-dialog" title="Settings" onClose={onClose}>
-      {tc && split && voice && (
+    <Modal className="settings-dialog" title={t('settings.title')} onClose={onClose}>
+      {language !== null && tc && split && voice && (
         <div className="settings-dialog-body">
           <section className="settings-section">
-            <h4>Transcribe</h4>
+            <h4>{t('settings.general')}</h4>
             <div className="form-row">
-              <label>Whisper CLI:</label>
+              <label>{t('settings.uiLanguage')}</label>
+              <select value={language} onChange={e => changeLanguage(e.target.value)}>
+                <option value="">{t('settings.system')}</option>
+                {/* 言語名はその言語で出す（今の表示言語が読めなくても選べるように） */}
+                {languages.map(l => <option key={l} value={l}>{t('code', { lng: l })}</option>)}
+              </select>
+            </div>
+          </section>
+
+          <section className="settings-section">
+            <h4>{t('settings.transcribe')}</h4>
+            <div className="form-row">
+              <label>{t('settings.whisper')}</label>
               <div className="input-with-btn">
                 <input value={tc.whisper} onChange={e => patchTc({ whisper: e.target.value })} />
                 <button onClick={() => pick(TranscribeService.SelectWhisperBinary, p => patchTc({ whisper: p }))}>...</button>
@@ -81,24 +110,24 @@ export default function SettingsDialog({ onClose }: Props) {
             </div>
 
             <div className="form-row">
-              <label>Model:</label>
+              <label>{t('settings.model')}</label>
               <div className="input-with-btn">
                 <input value={tc.model} onChange={e => patchTc({ model: e.target.value })}
-                  placeholder="Path to .bin model file" autoFocus={!tc.model} />
+                  placeholder={t('settings.modelPlaceholder')} autoFocus={!tc.model} />
                 <button onClick={() => pick(TranscribeService.SelectModelFile, p => patchTc({ model: p }))}>...</button>
               </div>
             </div>
 
             <div className="form-row">
-              <label>Language:</label>
+              <label>{t('settings.language')}</label>
               <input value={tc.lang} onChange={e => patchTc({ lang: e.target.value })} style={{ width: '80px' }} />
             </div>
           </section>
 
           <section className="settings-section">
-            <h4>Movie Import</h4>
+            <h4>{t('settings.movieImport')}</h4>
             <div className="form-row">
-              <label>FFmpeg:</label>
+              <label>{t('settings.ffmpeg')}</label>
               <div className="input-with-btn">
                 <input value={split.ffmpeg} onChange={e => setFfmpeg(e.target.value)} />
                 <button onClick={() => pick(SplitService.SelectFFmpegBinary, setFfmpeg)}>...</button>
@@ -107,21 +136,21 @@ export default function SettingsDialog({ onClose }: Props) {
           </section>
 
           <section className="settings-section">
-            <h4>TTS Server</h4>
+            <h4>{t('settings.ttsServer')}</h4>
             <div className="form-row server-addr-row">
               <div className="server-host">
-                <label>Host:</label>
+                <label>{t('settings.host')}</label>
                 <input value={voice.host} onChange={e => patchVoice({ host: e.target.value })} disabled={locked} />
               </div>
               <div className="server-port">
-                <label>Port:</label>
+                <label>{t('settings.port')}</label>
                 <input type="number" min={1} max={65535} value={voice.port || ''}
                   onChange={e => patchVoice({ port: parseInt(e.target.value, 10) || 0 })} disabled={locked} />
               </div>
             </div>
 
             <div className="form-row">
-              <label>Irodori-TTS:</label>
+              <label>{t('settings.irodori')}</label>
               <div className="input-with-btn">
                 <input value={voice.serverDir} onChange={e => patchVoice({ serverDir: e.target.value })} disabled={locked} />
                 <button onClick={() => pick(VoiceService.SelectServerDirectory, p => patchVoice({ serverDir: p }))}
@@ -131,34 +160,34 @@ export default function SettingsDialog({ onClose }: Props) {
 
             <div className="form-row server-uv-row">
               <div className="server-uv">
-                <label>uv:</label>
+                <label>{t('settings.uv')}</label>
                 <div className="input-with-btn">
                   <input value={voice.uv} onChange={e => patchVoice({ uv: e.target.value })}
-                    placeholder="auto" disabled={locked} />
+                    placeholder={t('common.auto')} disabled={locked} />
                   <button onClick={() => pick(VoiceService.SelectUVBinary, p => patchVoice({ uv: p }))}
                     disabled={locked}>...</button>
                 </div>
               </div>
               <div className="server-extra">
-                <label>Extra:</label>
+                <label>{t('settings.extra')}</label>
                 <input value={voice.syncExtra} onChange={e => patchVoice({ syncExtra: e.target.value })} disabled={locked} />
               </div>
             </div>
 
             <div className="form-row">
-              <label>Auto release:</label>
-              <div className="auto-release" title="Stop the server started here this many minutes after the last Generate">
+              <label>{t('settings.autoRelease')}</label>
+              <div className="auto-release" title={t('settings.autoReleaseTitle')}>
                 <input type="checkbox" checked={voice.autoRelease}
                   onChange={e => patchVoice({ autoRelease: e.target.checked })} />
                 <input type="number" min={1} value={voice.autoReleaseMinutes || ''} disabled={!voice.autoRelease}
                   onChange={e => patchVoice({ autoReleaseMinutes: parseInt(e.target.value, 10) || 0 })}
                   onBlur={() => patchVoice({ autoReleaseMinutes: Math.max(1, voice.autoReleaseMinutes) })} />
-                <span>min</span>
+                <span>{t('settings.minutes')}</span>
               </div>
             </div>
 
             <div className="form-row">
-              <label>Output:</label>
+              <label>{t('settings.output')}</label>
               <div className="input-with-btn">
                 <input value={voice.outDir} onChange={e => patchVoice({ outDir: e.target.value })} />
                 <button onClick={() => pick(VoiceService.SelectOutputDirectory, p => patchVoice({ outDir: p }))}>...</button>

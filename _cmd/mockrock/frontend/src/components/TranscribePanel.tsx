@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Events } from '@wailsio/runtime'
+import { useTranslation } from 'react-i18next'
 import * as TranscribeService from '@bindings/transcribeservice.js'
 import { toolsReady } from './SettingsDialog'
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenSettings }: Props) {
+  const { t } = useTranslation()
   const [running, setRunning] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [total, setTotal] = useState(0)
@@ -76,19 +78,19 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
 
   return (
     <div className="transcribe-panel">
-      <h3>Transcribe</h3>
+      <h3>{t('transcribe.title')}</h3>
 
       <div className="transcribe-actions">
         {running ? (
           <button className="stop-btn" onClick={handleStop}>
-            Stop
+            {t('common.stop')}
           </button>
         ) : (
           <button
             onClick={handleTranscribe}
             disabled={fileCount === 0}
           >
-            {selectedIndex >= 0 ? `Transcribe from #${selectedIndex + 1}` : 'Transcribe All'}
+            {selectedIndex >= 0 ? t('transcribe.from', { no: selectedIndex + 1 }) : t('transcribe.all')}
           </button>
         )}
       </div>
@@ -103,8 +105,8 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
             {currentFile && status === 'processing' && (
               <span className="progress-current">{currentFile}</span>
             )}
-            {status === 'Complete' && <span className="progress-done">Complete</span>}
-            {status === 'Stopped' && <span className="progress-stopped">Stopped</span>}
+            {status === 'Complete' && <span className="progress-done">{t('transcribe.complete')}</span>}
+            {status === 'Stopped' && <span className="progress-stopped">{t('transcribe.stopped')}</span>}
           </div>
         </div>
       )}

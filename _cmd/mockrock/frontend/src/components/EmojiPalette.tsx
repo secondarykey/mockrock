@@ -1,55 +1,56 @@
 import { useState, useEffect, useRef, RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
 
 // Irodori-TTS が Text の中で解釈する絵文字（モデルの EMOJI_ANNOTATIONS.md に意味が載っているもの）。
 // 同じ絵文字を重ねると効果が強まる。duration.py の ALLOWED_ANNOTATION_EMOJIS には
-// 他にもあるが、意味が書かれていないものは載せない
-const EMOJIS: [string, string][] = [
-  ['👂', 'Whisper, close to the ear'],
-  ['😮‍💨', 'Sigh, breath, sleeping breath'],
-  ['⏸️', 'Pause, silence'],
-  ['🤭', 'Giggle, suppressed laugh'],
-  ['🥵', 'Panting, moaning, groaning'],
-  ['📢', 'Echo, reverb'],
-  ['😏', 'Teasing, coaxing'],
-  ['🥺', 'Trembling voice, unsure'],
-  ['🌬️', 'Out of breath, heavy breathing'],
-  ['😮', 'Gasp'],
-  ['👅', 'Licking, chewing, wet sounds'],
-  ['💋', 'Lip noise'],
-  ['🫶', 'Tenderly'],
-  ['😭', 'Sobbing, crying, sorrow'],
-  ['😱', 'Scream, shout'],
-  ['😪', 'Sleepy, languid'],
-  ['😴', 'Sleep talking, snoring'],
-  ['⏩', 'Fast, rushed'],
-  ['📞', 'Over the phone or a speaker'],
-  ['🐢', 'Slowly'],
-  ['🥤', 'Swallowing'],
-  ['🤧', 'Cough, sniff, sneeze, clearing the throat'],
-  ['😒', 'Tutting'],
-  ['😰', 'Flustered, nervous, stammering'],
-  ['😆', 'Delighted'],
-  ['💥', 'Forcefully, carried away'],
-  ['😠', 'Angry, discontented, sulky'],
-  ['😲', 'Surprised, amazed'],
-  ['🥱', 'Yawn'],
-  ['😖', 'In pain'],
-  ['😟', 'Worried'],
-  ['🫣', 'Embarrassed, shy'],
-  ['🙄', 'Exasperated'],
-  ['😊', 'Cheerful, happy'],
-  ['😎', 'Proud, confident'],
-  ['👌', 'Backchannel, nodding sounds'],
-  ['🙏', 'Pleading'],
-  ['🥴', 'Drunk'],
-  ['🎵', 'Humming'],
-  ['🤐', 'Muffled'],
-  ['😌', 'Relieved, satisfied'],
-  ['🤔', 'Questioning'],
-  ['💪', 'Powerfully'],
-  ['👃', 'Sniffing'],
-  ['📖', 'Narration, monologue'],
-]
+// 他にもあるが、意味が書かれていないものは載せない。説明は emoji.<id> に訳がある
+const EMOJIS = [
+  ['👂', 'whisper'],
+  ['😮‍💨', 'sigh'],
+  ['⏸️', 'pause'],
+  ['🤭', 'giggle'],
+  ['🥵', 'panting'],
+  ['📢', 'echo'],
+  ['😏', 'teasing'],
+  ['🥺', 'trembling'],
+  ['🌬️', 'breathless'],
+  ['😮', 'gasp'],
+  ['👅', 'licking'],
+  ['💋', 'lip'],
+  ['🫶', 'tender'],
+  ['😭', 'sobbing'],
+  ['😱', 'scream'],
+  ['😪', 'sleepy'],
+  ['😴', 'sleepTalking'],
+  ['⏩', 'fast'],
+  ['📞', 'phone'],
+  ['🐢', 'slow'],
+  ['🥤', 'swallow'],
+  ['🤧', 'cough'],
+  ['😒', 'tut'],
+  ['😰', 'flustered'],
+  ['😆', 'delighted'],
+  ['💥', 'forceful'],
+  ['😠', 'angry'],
+  ['😲', 'surprised'],
+  ['🥱', 'yawn'],
+  ['😖', 'pain'],
+  ['😟', 'worried'],
+  ['🫣', 'embarrassed'],
+  ['🙄', 'exasperated'],
+  ['😊', 'cheerful'],
+  ['😎', 'proud'],
+  ['👌', 'backchannel'],
+  ['🙏', 'pleading'],
+  ['🥴', 'drunk'],
+  ['🎵', 'humming'],
+  ['🤐', 'muffled'],
+  ['😌', 'relieved'],
+  ['🤔', 'questioning'],
+  ['💪', 'powerful'],
+  ['👃', 'sniffing'],
+  ['📖', 'narration'],
+] as const
 
 interface Props {
   target: RefObject<HTMLTextAreaElement | null>
@@ -59,6 +60,7 @@ interface Props {
 
 // 押した絵文字を target のカーソル位置に入れる。続けて入れられるよう、外を押すまで開いたまま
 export default function EmojiPalette({ target, value, onChange }: Props) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -87,12 +89,12 @@ export default function EmojiPalette({ target, value, onChange }: Props) {
   return (
     <div className="emoji-palette" ref={rootRef}>
       {/* mousedown を止めて、textarea のフォーカスとカーソル位置を保つ */}
-      <button className={`emoji-palette-toggle${open ? ' active' : ''}`} title="Emoji"
+      <button className={`emoji-palette-toggle${open ? ' active' : ''}`} title={t('emoji.title')}
         onMouseDown={e => e.preventDefault()} onClick={() => setOpen(o => !o)}>😊</button>
       {open && (
         <div className="emoji-palette-grid">
-          {EMOJIS.map(([emoji, desc]) => (
-            <button key={emoji} className="emoji-palette-item" title={desc}
+          {EMOJIS.map(([emoji, id]) => (
+            <button key={emoji} className="emoji-palette-item" title={t(`emoji.${id}`)}
               onMouseDown={e => e.preventDefault()} onClick={() => insert(emoji)}>{emoji}</button>
           ))}
         </div>

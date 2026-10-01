@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, forwardRef } from 'react'
 import { Events } from '@wailsio/runtime'
+import { useTranslation } from 'react-i18next'
+import { TFunction } from 'i18next'
 import * as VoiceService from '@bindings/voiceservice.js'
 import * as FileService from '@bindings/fileservice.js'
 import { useAudioVolume } from '../volume'
@@ -19,25 +21,19 @@ interface LoadWarning {
   memory?: number
 }
 
-const warningMessage = (w: LoadWarning) => {
+const warningMessage = (t: TFunction, w: LoadWarning) => {
   switch (w.kind) {
     case 'spill':
       // VRAM を持っている他のアプリが分かれば、それを空けてから Clear cache するよう伝える
       // （空けずに Clear cache しても、読み直したモデルがまたあふれる）
       return w.process && w.memory
-        ? `Part of the model is in system memory because GPU memory ran short (${w.process} uses ${(w.memory / 2 ** 30).toFixed(1)} GB). Generation may be slower than usual. Free GPU memory in ${w.process}, then Clear cache may make it faster.`
-        : 'Part of the model is in system memory because GPU memory ran short. Generation may be slower than usual. Clear cache may make it faster.'
+        ? t('voice.warning.spillProcess', { process: w.process, memory: (w.memory / 2 ** 30).toFixed(1) })
+        : t('voice.warning.spill')
     case 'gpu':
-      return `${w.process || 'Another application'} is using the GPU. Generation may be slower than usual until it finishes.`
+      return t('voice.warning.gpu', { process: w.process || t('voice.warning.anotherApp') })
     case 'cpu':
-      return `The CPU is fully used${w.process ? ` (mostly by ${w.process})` : ''}. Generation may be slower than usual.`
+      return w.process ? t('voice.warning.cpuProcess', { process: w.process }) : t('voice.warning.cpu')
   }
-}
-
-const WARNING_LABELS: Record<LoadWarning['kind'], string> = {
-  spill: 'GPU memory low',
-  gpu: 'GPU busy',
-  cpu: 'CPU busy',
 }
 
 interface Generated {
@@ -82,6 +78,7 @@ const PERSON_KEY = 'mockrock.voice.person'
 // active でないとき（List タブ）は隠すだけで、状態（生成履歴など）は残す
 // listDir は開いている一覧のディレクトリ（未オープンなら空）。一覧への追加先になる
 export default function VoiceView({ active, listDir }: { active: boolean, listDir: string }) {
+  const { t } = useTranslation()
   const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '',
     autoRelease: false, autoReleaseMinutes: 0 })
   const [loaded, setLoaded] = useState(false)
@@ -97,6 +94,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
   const [caption, setCaption] = useState('')
   const [seconds, setSeconds] = useState('')
   const [running, setRunning] = useState(false)
+  // status は直前の操作のエラー（空なら無し）
   const [status, setStatus] = useState('')
   const [warnings, setWarnings] = useState<LoadWarning[]>([])
   const [clearing, setClearing] = useState(false)
@@ -147,7 +145,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
       setRunning(false)
       setWarnings([])
       if (d.error) {
-        setStatus('Error: ' + d.error)
+        setStatus(d.error)
         return
       }
       const r = d.result
@@ -196,7 +194,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
   const handleSetSeed = async (g: Generated) => {
     const p = persons.find(x => x.id === g.personId)
     if (!p || p.seed === g.seedUsed) return
-    if (p.seed && !window.confirm(`Change the seed of ${p.name}?`)) return
+    if (p.seed && !window.confirm(t('voice.confirmSeed', { name: p.name }))) return
     await saveSeed(p, g.seedUsed)
   }
 
@@ -205,7 +203,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
       await VoiceService.SavePerson(toPayload({ ...p, seed }) as any)
       await loadPersons()
     } catch (e) {
-      setStatus('Error: ' + errorText(e))
+      setStatus(errorText(e))
     }
   }
 
@@ -215,7 +213,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
       const info: any = await FileService.AddFile(g.path, g.text)
       setHistory(prev => prev.map(h => h.path === g.path ? { ...h, listed: info?.fileName ?? '' } : h))
     } catch (e) {
-      setStatus('Error: ' + errorText(e))
+      setStatus(errorText(e))
     }
   }
 
@@ -225,7 +223,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
       await VoiceService.DeleteVoice(g.path)
       setHistory(prev => prev.filter(h => h.path !== g.path))
     } catch (e) {
-      setStatus('Error: ' + errorText(e))
+      setStatus(errorText(e))
     }
   }
 
@@ -242,7 +240,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
       await VoiceService.Generate({ personId: person.id, text, caption, seconds } as any)
     } catch (e) {
       setRunning(false)
-      setStatus('Error: ' + errorText(e))
+      setStatus(errorText(e))
     }
   }
 
@@ -258,7 +256,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
     try {
       await VoiceService.ClearCache()
     } catch (e) {
-      setStatus('Error: ' + errorText(e))
+      setStatus(errorText(e))
     } finally {
       setClearing(false)
     }
@@ -284,38 +282,38 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
             {persons.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {/* 選び直しても元のシードは一覧に残るので、生成結果のボタンと違い確認しない */}
-          <select className="voice-seed-select" value={person?.seed ?? ''} title="Seed"
+          <select className="voice-seed-select" value={person?.seed ?? ''} title={t('voice.seed')}
             onChange={e => person && saveSeed(person, e.target.value)} disabled={!person}>
-            <option value="">Random</option>
+            <option value="">{t('voice.random')}</option>
             {(person ? seedHistory[person.id] ?? [] : []).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button onClick={() => setPersonDialog(true)}>Persons...</button>
+          <button onClick={() => setPersonDialog(true)}>{t('voice.persons')}</button>
           {person?.caption && <span className="voice-person-caption" title={person.caption}>{person.caption}</span>}
         </div>
 
         <div className="voice-field voice-field-text">
           <div className="voice-field-head">
-            <label>Text</label>
+            <label>{t('voice.text')}</label>
             <EmojiPalette target={textRef} value={text} onChange={setText} />
           </div>
           <textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} onKeyDown={handleComposeKey} autoFocus />
         </div>
 
         <div className="voice-field voice-field-caption">
-          <label>Caption</label>
+          <label>{t('voice.caption')}</label>
           <textarea value={caption} onChange={e => setCaption(e.target.value)} onKeyDown={handleComposeKey} />
         </div>
 
         <div className="voice-compose-actions">
           <div className="voice-seconds">
-            <label>Seconds</label>
-            <input value={seconds} onChange={e => setSeconds(e.target.value)} placeholder="auto" />
+            <label>{t('voice.seconds')}</label>
+            <input value={seconds} onChange={e => setSeconds(e.target.value)} placeholder={t('common.auto')} />
           </div>
           {running ? (
-            <button className="voice-generate-btn stop-btn" onClick={() => VoiceService.StopGenerate()}>Cancel</button>
+            <button className="voice-generate-btn stop-btn" onClick={() => VoiceService.StopGenerate()}>{t('common.cancel')}</button>
           ) : (
             <button className="voice-generate-btn" onClick={handleGenerate} disabled={!canGenerate}
-              title="Ctrl+Enter">Generate</button>
+              title="Ctrl+Enter">{t('voice.generate')}</button>
           )}
         </div>
 
@@ -324,16 +322,16 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
           {running ? (
             <>
               <div className="progress-bar-container"><div className="progress-bar-fill indeterminate" /></div>
-              {warnings.map(w => <div key={w.kind} className="voice-warning">{warningMessage(w)}</div>)}
+              {warnings.map(w => <div key={w.kind} className="voice-warning">{warningMessage(t, w)}</div>)}
             </>
           ) : (
-            status && <span>{status}</span>
+            status && <span>{t('common.error', { message: status })}</span>
           )}
         </div>
 
         <div className="action-bar voice-compose-server">
           <ServerState state={server.state} />
-          <button className="voice-console-btn" onClick={() => setServerDialog(true)} title="Console">
+          <button className="voice-console-btn" onClick={() => setServerDialog(true)} title={t('voice.console')}>
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor"
               strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
@@ -342,16 +340,16 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
           </button>
           {server.reachable === 'ok' && (
             <button onClick={handleClearCache} disabled={running || clearing}
-              title="Unload the model from the server. It is loaded again on the next generation, which recovers the speed after GPU memory ran short.">
-              {clearing ? 'Clearing...' : 'Clear cache'}
+              title={t('voice.clearCacheTitle')}>
+              {clearing ? t('voice.clearing') : t('voice.clearCache')}
             </button>
           )}
           {/* 起動・停止は他の操作から離して右端に置く */}
           {server.state === 'stopped' && (
-            <button className="voice-server-toggle primary" onClick={server.start} disabled={!config.serverDir}>Start</button>
+            <button className="voice-server-toggle primary" onClick={server.start} disabled={!config.serverDir}>{t('common.start')}</button>
           )}
           {(server.state === 'running' || serverBusy) && (
-            <button className="voice-server-toggle stop-btn" onClick={server.stop} disabled={server.state === 'stopping'}>Stop</button>
+            <button className="voice-server-toggle stop-btn" onClick={server.stop} disabled={server.state === 'stopping'}>{t('common.stop')}</button>
           )}
         </div>
       </div>
@@ -365,7 +363,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
               <div className="voice-history-head">
                 <span className="voice-person-name">{g.personName}</span>
                 <span className="voice-history-file" title={g.path}>{baseName(g.path)}</span>
-                <button className="voice-history-delete" onClick={() => handleDelete(g)} title="Delete">×</button>
+                <button className="voice-history-delete" onClick={() => handleDelete(g)} title={t('common.delete')}>×</button>
               </div>
               <div className="voice-history-text">{g.text}</div>
               {g.caption && <div className="voice-history-caption">{g.caption}</div>}
@@ -374,19 +372,19 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
                 <span className="voice-history-seed">
                   <button className={`voice-seed-btn${kept ? ' kept' : ''}`} onClick={() => handleSetSeed(g)}
                     disabled={!owner || kept || !g.seedUsed}
-                    title={!owner ? '' : kept ? `Seed of ${owner.name}` : `Use this seed for ${owner.name}`}>
-                    seed {g.seedUsed}
+                    title={!owner ? '' : kept ? t('voice.seedOf', { name: owner.name }) : t('voice.useSeedFor', { name: owner.name })}>
+                    {t('voice.seedButton', { seed: g.seedUsed })}
                   </button>
                 </span>
-                <span className="voice-history-elapsed" title="Generation time">{(g.elapsedMs / 1000).toFixed(1)} s</span>
+                <span className="voice-history-elapsed" title={t('voice.generationTime')}>{(g.elapsedMs / 1000).toFixed(1)} s</span>
                 {g.warnings?.map(w => (
-                  <span key={w.kind} className="voice-history-warning" title={warningMessage(w)}>{WARNING_LABELS[w.kind]}</span>
+                  <span key={w.kind} className="voice-history-warning" title={warningMessage(t, w)}>{t(`voice.warningLabel.${w.kind}`)}</span>
                 ))}
                 {g.listed !== undefined ? (
-                  <span className="voice-history-listed" title={g.listed}>Listed</span>
+                  <span className="voice-history-listed" title={g.listed}>{t('voice.listed')}</span>
                 ) : (
                   <button className="voice-small-btn" onClick={() => handleAddToList(g)}
-                    disabled={!listDir} title={listDir}>Add to list</button>
+                    disabled={!listDir} title={listDir}>{t('voice.addToList')}</button>
                 )}
               </div>
             </div>

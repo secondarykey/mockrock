@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 // アプリ全体の再生音量（マスタ）。すべての audio はこの値に従い、
 // どのプレイヤーで音量を変えてもマスタへ反映する。
@@ -47,8 +48,9 @@ export function useAudioVolume() {
 
 export function MasterVolume() {
   const { volume, setVolume } = useVolume()
+  const { t } = useTranslation()
   return (
-    <div className="volume-control master-volume" title="Master volume">
+    <div className="volume-control master-volume" title={t('toolbar.masterVolume')}>
       <span className="volume-icon">{volume === 0 ? '🔇' : volume < 0.5 ? '🔉' : '🔊'}</span>
       <input
         type="range"

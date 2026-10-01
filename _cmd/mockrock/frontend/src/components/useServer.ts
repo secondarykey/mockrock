@@ -5,14 +5,8 @@ import { errorText } from './voice'
 
 const MAX_LINES = 2000
 
-export const SERVER_STATE_LABELS: Record<string, string> = {
-  stopped: 'Stopped',
-  syncing: 'Syncing',
-  starting: 'Starting',
-  running: 'Running',
-  stopping: 'Stopping',
-  external: 'Running (external)',
-}
+// サーバの状態（server.state.* に訳がある）
+export const SERVER_STATES = ['stopped', 'syncing', 'starting', 'running', 'stopping', 'external'] as const
 
 export interface ServerHandle {
   // state は Go 側の状態に加え、別途起動済みのサーバへ届く場合は external

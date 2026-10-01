@@ -219,7 +219,7 @@ func (s *VoiceService) SelectServerDirectory() (string, error) {
 // SelectUVBinary は uv の実行ファイルをダイアログで選択する
 func (s *VoiceService) SelectUVBinary() (string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Executable", "*.exe")
+	dlg.AddFilter(T("go.filter.executable"), "*.exe")
 	return dlg.PromptForSingleSelection()
 }
 
@@ -243,7 +243,7 @@ func (s *VoiceService) CheckServer() bool {
 // VRAM が足りずに遅くなった状態から、他のアプリを終了した後に戻すためのもの
 func (s *VoiceService) ClearCache() error {
 	if s.running.Load() {
-		return fmt.Errorf("generating")
+		return errorT("go.error.generating")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -263,7 +263,7 @@ func (s *VoiceService) ListPersons() []tts.Person {
 func (s *VoiceService) SavePerson(p tts.Person) (tts.Person, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	if p.Name == "" {
-		return tts.Person{}, fmt.Errorf("name is required")
+		return tts.Person{}, errorT("go.error.nameRequired")
 	}
 	p.Seed = strings.TrimSpace(p.Seed)
 	for i := range p.RefWavs {
@@ -301,8 +301,8 @@ func (s *VoiceService) DeletePerson(id string) error {
 // SelectRefWavs は参照音声をダイアログで選択する
 func (s *VoiceService) SelectRefWavs() ([]string, error) {
 	dlg := application.Get().Dialog.OpenFile()
-	dlg.AddFilter("Audio", "*.wav;*.ogg;*.mp3;*.flac")
-	dlg.AddFilter("All Files", "*.*")
+	dlg.AddFilter(T("go.filter.audio"), "*.wav;*.ogg;*.mp3;*.flac")
+	dlg.AddFilter(T("go.filter.all"), "*.*")
 	return dlg.PromptForMultipleSelection()
 }
 
@@ -317,11 +317,11 @@ func (s *VoiceService) SelectOutputDirectory() (string, error) {
 func (s *VoiceService) Generate(req VoiceRequest) error {
 
 	if strings.TrimSpace(req.Text) == "" {
-		return fmt.Errorf("text is required")
+		return errorT("go.error.textRequired")
 	}
 	person, ok := s.store.Get(req.PersonID)
 	if !ok {
-		return fmt.Errorf("person is required")
+		return errorT("go.error.personRequired")
 	}
 
 	// 参照音声がリネーム・移動されていればハッシュで引き当て直し、人物にも反映する
@@ -336,7 +336,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 	}
 
 	if !s.running.CompareAndSwap(false, true) {
-		return fmt.Errorf("already running")
+		return errorT("go.error.alreadyRunning")
 	}
 
 	cfg := s.GetConfig()
@@ -394,7 +394,7 @@ func (s *VoiceService) Generate(req VoiceRequest) error {
 			}
 		}
 		if stopped {
-			err = fmt.Errorf("stopped")
+			err = errorT("go.error.stopped")
 		}
 		app.Event.Emit("voice-complete", map[string]any{
 			"error": err.Error(),
@@ -497,7 +497,7 @@ func (s *VoiceService) DeleteVoice(path string) error {
 	_, ok := s.generated[path]
 	s.mu.Unlock()
 	if !ok {
-		return fmt.Errorf("not a generated voice: %s", filepath.Base(path))
+		return errorT("go.error.notGenerated", "name", filepath.Base(path))
 	}
 	if err := moveToTrash(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {

@@ -80,6 +80,12 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// 表示言語は Go 側の訳（ダイアログのフィルタ名・エラー）にも使うので最初に決める
+	languageSvc, err := NewLanguageService(settings)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	transcribeSvc := NewTranscribeService(fileSvc, settings)
 	splitSvc := NewSplitService(transcribeSvc, settings)
 	voiceSvc, err := NewVoiceService(fileSvc, settings, settingsBase)
@@ -94,6 +100,7 @@ func main() {
 		Name:        "Mockrock",
 		Description: "Audio Transcription Tool",
 		Services: []application.Service{
+			application.NewService(languageSvc),
 			application.NewService(fileSvc),
 			application.NewService(transcribeSvc),
 			application.NewService(splitSvc),

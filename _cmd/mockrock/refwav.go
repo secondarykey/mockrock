@@ -43,11 +43,11 @@ func (s *VoiceService) resolveRefWavs(person *tts.Person) (changed bool, err err
 			continue
 		}
 		if r.Hash == "" {
-			return changed, fmt.Errorf("reference audio not found: %s", filepath.Base(r.Path))
+			return changed, errorT("go.error.refNotFound", "name", filepath.Base(r.Path))
 		}
 		p := s.findByHash(r.Hash, r.Size, filepath.Dir(r.Path))
 		if p == "" {
-			return changed, fmt.Errorf("reference audio not found: %s", filepath.Base(r.Path))
+			return changed, errorT("go.error.refNotFound", "name", filepath.Base(r.Path))
 		}
 		r.Path = p
 		changed = true
