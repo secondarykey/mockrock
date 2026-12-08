@@ -402,6 +402,8 @@ func SanitizeFileName(v string) string {
 	return strings.TrimRight(v, " ._")
 }
 
+// Rename は文字起こしテキストを元にファイル名を「00001_テキスト.拡張子」へ変える。
+// list.tsv は保存しない（見つからないファイルがあると保存を見送る場合があるため、呼び出し側で保存する）
 func (f *ListFile) Rename() error {
 
 	dir := f.Dir()
@@ -429,7 +431,7 @@ func (f *ListFile) Rename() error {
 		line.FileName = nf
 	}
 	fmt.Println()
-	return f.Save()
+	return nil
 }
 
 var ErrLost = fmt.Errorf("missing files exist.")

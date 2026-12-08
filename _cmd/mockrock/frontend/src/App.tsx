@@ -9,6 +9,7 @@ import MovieImportDialog from './components/MovieImportDialog'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
 import SettingsDialog from './components/SettingsDialog'
+import CloseConfirmDialog from './components/CloseConfirmDialog'
 import { MasterVolume } from './volume'
 import './app.css'
 
@@ -55,6 +56,9 @@ function App() {
   const [filterText, setFilterText] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [movieImportOpen, setMovieImportOpen] = useState(false)
+  // 見つからないファイルがあるため保存を見送っている編集があるか（Go の list-unsaved）
+  const [unsaved, setUnsaved] = useState(false)
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false)
   const playerRef = useRef<PlayerHandle>(null)
 
   const filteredFiles = useMemo(() => {
@@ -236,9 +240,14 @@ function App() {
   // 保存・リネームの結果（list.* のキー）
   const [saveMessage, setSaveMessage] = useState<'' | 'saved' | 'saveFailed' | 'renamed' | 'renameFailed'>('')
 
+  // 保存ボタンが意味を持つのは、見つからないファイルがあって自動保存を見送っている間だけ
+  const canSave = notice.lostFiles > 0 || unsaved
+
   const handleSave = async () => {
     try {
       await FileService.Save()
+      // 見つからないファイルの記録は保存で手放したので、知らせも消す
+      setNotice(n => ({ ...n, lostFiles: 0 }))
       setSaveMessage('saved')
       setTimeout(() => setSaveMessage(''), 2000)
     } catch (e) {
@@ -302,6 +311,15 @@ function App() {
       FileService.GetFiles().then((result: any) => {
         if (result) setFiles(result)
       })
+    })
+
+    Events.On('list-unsaved', (event: any) => {
+      setUnsaved(!!event.data)
+    })
+
+    // 保存していない編集があるままウィンドウを閉じようとしたとき（main.go の WindowClosing のフック）
+    Events.On('close-requested', () => {
+      setCloseConfirmOpen(true)
     })
 
     Events.On('transcribe-complete', () => {
@@ -377,7 +395,9 @@ function App() {
             )}
             <span className="toolbar-spacer" />
             {saveMessage && <span className="save-message">{t(`list.${saveMessage}`)}</span>}
-            <button onClick={handleSave} disabled={files.length === 0}>{t('common.save')}</button>
+            <button onClick={handleSave} disabled={!canSave} className={canSave ? 'primary' : ''}>
+              {t('common.save')}
+            </button>
           </div>
         </div>
         <div className="right-panel">
@@ -432,6 +452,7 @@ function App() {
 
       {/* Movie Import から開くこともあるので、その上に重なるよう最後に置く */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {closeConfirmOpen && <CloseConfirmDialog onClose={() => setCloseConfirmOpen(false)} />}
     </div>
   )
 }

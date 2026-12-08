@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"github.com/secondarykey/mockrock/audio"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -38,6 +39,12 @@ type FileService struct {
 	//listFileへのアクセス保護（UIスレッドと文字起こしgoroutineの競合対策）
 	dataMu sync.Mutex
 
+	// held は、見つからないファイルがあるために保存を見送っている編集があるか。
+	// 終了時の確認（main.go の WindowClosing のフック）がロックを取らずに読めるよう atomic にする
+	held atomic.Bool
+	// quitting は終了の確認が済んだか（済んだら WindowClosing で止めない）
+	quitting atomic.Bool
+
 	// onRenamed は Rename Files の結果（旧パス → 新パス）を受け取る（人物の参照音声の追随用）
 	onRenamed func(map[string]string)
 }
@@ -64,6 +71,8 @@ func (s *FileService) OpenDirectory(dir string) (*RefreshResult, error) {
 
 	s.listFile = lf
 	s.registerAllowed()
+	//開き直すと溜めていた編集は読み込み直した list.tsv で置き換わる
+	s.setHeld(false)
 
 	//欠落ファイルがなければ差分を保存する
 	if !errors.Is(err, audio.ErrLost) && len(lf.NewFiles) > 0 {
@@ -96,6 +105,7 @@ func (s *FileService) Refresh() (*RefreshResult, error) {
 		if serr := s.listFile.Save(); serr != nil {
 			return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), serr)
 		}
+		s.setHeld(false)
 	}
 
 	return s.toRefreshResult(), nil
@@ -131,6 +141,13 @@ func (s *FileService) renameFiles(renames map[string]string) ([]FileInfo, error)
 	for _, l := range s.listFile.Lines {
 		if old := before[l]; old != "" && old != l.FileName {
 			renames[filepath.Join(dir, old)] = filepath.Join(dir, l.FileName)
+		}
+	}
+
+	//途中で失敗しても、変更できた分のファイル名は残す
+	if len(renames) > 0 {
+		if serr := s.autosave(); serr != nil && err == nil {
+			err = serr
 		}
 	}
 	if err != nil {
@@ -230,11 +247,8 @@ func (s *FileService) AddFile(src, text string) (*FileInfo, error) {
 	}
 	s.registerAllowed()
 
-	//欠落ファイルがある場合は保存しない（保存すると欠落分の記録が消えるため）
-	if len(s.listFile.LostFiles) == 0 {
-		if err := s.listFile.Save(); err != nil {
-			return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), err)
-		}
+	if err := s.autosave(); err != nil {
+		return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), err)
 	}
 
 	application.Get().Event.Emit("list-changed")
@@ -254,17 +268,59 @@ func (s *FileService) UpdateValue(index int, value string) error {
 	}
 	s.listFile.Lines[index].Text = value
 
-	//自動保存
-	return s.listFile.Save()
+	return s.autosave()
 }
 
+// Save は今の一覧で list.tsv を書き直す。
+// 見つからないファイルの記録はここで手放す（自動保存では残している）
 func (s *FileService) Save() error {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil {
 		return errorT("go.error.noDirectory")
 	}
+	if err := s.listFile.Save(); err != nil {
+		return err
+	}
+	s.listFile.LostFiles = nil
+	s.setHeld(false)
+	return nil
+}
+
+// autosave は編集のたびに呼ぶ（dataMu保持中に呼ぶこと）。
+// 見つからないファイルがある間は、保存すると欠落分の記録が消えるので書かずに溜め、
+// 保存ボタン（Save）か終了時の確認に任せる
+func (s *FileService) autosave() error {
+	if len(s.listFile.LostFiles) > 0 {
+		s.setHeld(true)
+		return nil
+	}
 	return s.listFile.Save()
+}
+
+// setHeld は保存を見送っている編集の有無を変え、変わったら画面へ知らせる
+func (s *FileService) setHeld(v bool) {
+	if s.held.Swap(v) != v {
+		application.Get().Event.Emit("list-unsaved", v)
+	}
+}
+
+// closeAllowed は確認なしでウィンドウを閉じてよいか
+func (s *FileService) closeAllowed() bool {
+	return s.quitting.Load() || !s.held.Load()
+}
+
+// Quit は終了の確認で選ばれた方法でアプリを終える。save なら保存してから終える
+// （保存に失敗したら終えずにエラーを返す）
+func (s *FileService) Quit(save bool) error {
+	if save {
+		if err := s.Save(); err != nil {
+			return fmt.Errorf("%s: %w", T("go.error.saveList"), err)
+		}
+	}
+	s.quitting.Store(true)
+	application.Get().Quit()
+	return nil
 }
 
 func (s *FileService) ToggleFavorite(index int) (bool, error) {
@@ -278,8 +334,7 @@ func (s *FileService) ToggleFavorite(index int) (bool, error) {
 	}
 	s.listFile.Lines[index].Favorite = !s.listFile.Lines[index].Favorite
 
-	//自動保存
-	if err := s.listFile.Save(); err != nil {
+	if err := s.autosave(); err != nil {
 		return false, err
 	}
 	return s.listFile.Lines[index].Favorite, nil
@@ -299,7 +354,8 @@ func (s *FileService) FillDurations() []FileInfo {
 			updated = true
 		}
 	}
-	if updated {
+	//長さはファイルから求め直せるので、見つからないファイルがある間は溜めずに見送る
+	if updated && len(s.listFile.LostFiles) == 0 {
 		s.listFile.Save()
 	}
 	return s.toFileInfos()
@@ -355,7 +411,7 @@ func (s *FileService) setText(index int, text string) {
 	s.listFile.Lines[index].Text = text
 
 	//1件ごとに保存（一括処理が中断してもここまでの結果を残す）
-	s.listFile.Save()
+	s.autosave()
 }
 
 func (s *FileService) toFileInfos() []FileInfo {
