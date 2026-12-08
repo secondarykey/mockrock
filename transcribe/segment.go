@@ -9,7 +9,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -299,7 +298,7 @@ func whisperSegments(cfg *SplitConfig, wavPath, outBase string) ([]Segment, erro
 		args = append(args, "--vad", "-vm", cfg.VADModel)
 	}
 
-	cmd := exec.CommandContext(cfg.ctx(), cfg.whisper(), args...)
+	cmd := command(cfg.ctx(), cfg.whisper(), args...)
 	pipe, err := cmd.StderrPipe()
 	if err != nil {
 		return nil, fmt.Errorf("stderr pipe: %w", err)
@@ -371,7 +370,7 @@ func runFFmpeg(cfg *SplitConfig, args []string) error {
 
 	args = append(args, "-loglevel", "error")
 
-	cmd := exec.CommandContext(cfg.ctx(), cfg.ffmpeg(), args...)
+	cmd := command(cfg.ctx(), cfg.ffmpeg(), args...)
 	var stderr bytes.Buffer
 	if cfg.Log != nil {
 		cmd.Stderr = io.MultiWriter(cfg.Log, &stderr)
@@ -409,7 +408,7 @@ func DetectSilence(cfg *SplitConfig, wavPath string, noiseDB, minDuration float6
 		strconv.FormatFloat(noiseDB, 'f', -1, 64), formatSec(minDuration))
 
 	//silencedetectの結果はinfoレベルで標準エラーへ出るためrunFFmpeg()は使わない
-	cmd := exec.CommandContext(cfg.ctx(), cfg.ffmpeg(), "-i", wavPath, "-af", filter, "-f", "null", "-")
+	cmd := command(cfg.ctx(), cfg.ffmpeg(), "-i", wavPath, "-af", filter, "-f", "null", "-")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	err := cmd.Run()
