@@ -9,6 +9,7 @@ import MovieImportDialog from './components/MovieImportDialog'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
 import SettingsDialog from './components/SettingsDialog'
+import UnsavedConfirmDialog from './components/UnsavedConfirmDialog'
 import { MasterVolume } from './volume'
 import './app.css'
 
@@ -55,6 +56,10 @@ function App() {
   const [filterText, setFilterText] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [movieImportOpen, setMovieImportOpen] = useState(false)
+  // 見つからないファイルがあるため保存を見送っている編集があるか（Go の list-unsaved）
+  const [unsaved, setUnsaved] = useState(false)
+  // 溜めた編集が失われる操作（終了・別のディレクトリを開く）の前の確認
+  const [unsavedConfirm, setUnsavedConfirm] = useState<{ action: 'quit' } | { action: 'open', path: string } | null>(null)
   const playerRef = useRef<PlayerHandle>(null)
 
   const filteredFiles = useMemo(() => {
@@ -113,10 +118,30 @@ function App() {
     }
   }, [])
 
+  // 開き直すと溜めた編集は読み込み直した list.tsv で置き換わるので、先に確認する
+  const requestOpenDirectory = (path: string) => {
+    if (unsaved) {
+      setUnsavedConfirm({ action: 'open', path })
+      return
+    }
+    openDirectory(path)
+  }
+
   const handleSelectDir = async () => {
     const selected = await FileService.SelectDirectory()
     if (!selected) return
-    await openDirectory(selected as string)
+    requestOpenDirectory(selected as string)
+  }
+
+  const handleUnsavedConfirm = async (save: boolean) => {
+    if (!unsavedConfirm) return
+    if (unsavedConfirm.action === 'quit') {
+      await FileService.Quit(save)
+      return
+    }
+    if (save) await FileService.Save()
+    setUnsavedConfirm(null)
+    await openDirectory(unsavedConfirm.path)
   }
 
   const handleRefresh = async () => {
@@ -236,9 +261,14 @@ function App() {
   // 保存・リネームの結果（list.* のキー）
   const [saveMessage, setSaveMessage] = useState<'' | 'saved' | 'saveFailed' | 'renamed' | 'renameFailed'>('')
 
+  // 保存ボタンが意味を持つのは、見つからないファイルがあって自動保存を見送っている間だけ
+  const canSave = notice.lostFiles > 0 || unsaved
+
   const handleSave = async () => {
     try {
       await FileService.Save()
+      // 見つからないファイルの記録は保存で手放したので、知らせも消す
+      setNotice(n => ({ ...n, lostFiles: 0 }))
       setSaveMessage('saved')
       setTimeout(() => setSaveMessage(''), 2000)
     } catch (e) {
@@ -304,6 +334,15 @@ function App() {
       })
     })
 
+    Events.On('list-unsaved', (event: any) => {
+      setUnsaved(!!event.data)
+    })
+
+    // 保存していない編集があるままウィンドウを閉じようとしたとき（main.go の WindowClosing のフック）
+    Events.On('close-requested', () => {
+      setUnsavedConfirm({ action: 'quit' })
+    })
+
     Events.On('transcribe-complete', () => {
       FileService.GetFiles().then((result: any) => {
         if (result) setFiles(result)
@@ -328,7 +367,7 @@ function App() {
       <div className="main-content">
         {movieImportOpen && (
           <MovieImportDialog
-            onImported={outDir => { setMovieImportOpen(false); openDirectory(outDir) }}
+            onImported={outDir => { setMovieImportOpen(false); requestOpenDirectory(outDir) }}
             onOpenSettings={() => setSettingsOpen(true)}
             onClose={() => setMovieImportOpen(false)}
           />
@@ -377,7 +416,9 @@ function App() {
             )}
             <span className="toolbar-spacer" />
             {saveMessage && <span className="save-message">{t(`list.${saveMessage}`)}</span>}
-            <button onClick={handleSave} disabled={files.length === 0}>{t('common.save')}</button>
+            <button onClick={handleSave} disabled={!canSave} className={canSave ? 'primary' : ''}>
+              {t('common.save')}
+            </button>
           </div>
         </div>
         <div className="right-panel">
@@ -432,6 +473,13 @@ function App() {
 
       {/* Movie Import から開くこともあるので、その上に重なるよう最後に置く */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {unsavedConfirm && (
+        <UnsavedConfirmDialog
+          action={unsavedConfirm.action}
+          onConfirm={handleUnsavedConfirm}
+          onClose={() => setUnsavedConfirm(null)}
+        />
+      )}
     </div>
   )
 }

@@ -127,6 +127,17 @@ func main() {
 		app.Event.Emit("window-focus")
 	})
 
+	// 見つからないファイルがあるため保存していない編集があれば、閉じる前に画面で確認する。
+	// ダイアログはここでは出さない（フックの中で出すと固まる）。確認後は FileService.Quit で終える。
+	// Windows のシャットダウンは WM_CLOSE を送らないのでここを通らず、止めることはない
+	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if fileSvc.closeAllowed() {
+			return
+		}
+		e.Cancel()
+		app.Event.Emit("close-requested")
+	})
+
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
