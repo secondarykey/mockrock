@@ -9,7 +9,7 @@ import MovieImportDialog from './components/MovieImportDialog'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
 import SettingsDialog from './components/SettingsDialog'
-import CloseConfirmDialog from './components/CloseConfirmDialog'
+import UnsavedConfirmDialog from './components/UnsavedConfirmDialog'
 import { MasterVolume } from './volume'
 import './app.css'
 
@@ -58,7 +58,8 @@ function App() {
   const [movieImportOpen, setMovieImportOpen] = useState(false)
   // 見つからないファイルがあるため保存を見送っている編集があるか（Go の list-unsaved）
   const [unsaved, setUnsaved] = useState(false)
-  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false)
+  // 溜めた編集が失われる操作（終了・別のディレクトリを開く）の前の確認
+  const [unsavedConfirm, setUnsavedConfirm] = useState<{ action: 'quit' } | { action: 'open', path: string } | null>(null)
   const playerRef = useRef<PlayerHandle>(null)
 
   const filteredFiles = useMemo(() => {
@@ -117,10 +118,30 @@ function App() {
     }
   }, [])
 
+  // 開き直すと溜めた編集は読み込み直した list.tsv で置き換わるので、先に確認する
+  const requestOpenDirectory = (path: string) => {
+    if (unsaved) {
+      setUnsavedConfirm({ action: 'open', path })
+      return
+    }
+    openDirectory(path)
+  }
+
   const handleSelectDir = async () => {
     const selected = await FileService.SelectDirectory()
     if (!selected) return
-    await openDirectory(selected as string)
+    requestOpenDirectory(selected as string)
+  }
+
+  const handleUnsavedConfirm = async (save: boolean) => {
+    if (!unsavedConfirm) return
+    if (unsavedConfirm.action === 'quit') {
+      await FileService.Quit(save)
+      return
+    }
+    if (save) await FileService.Save()
+    setUnsavedConfirm(null)
+    await openDirectory(unsavedConfirm.path)
   }
 
   const handleRefresh = async () => {
@@ -319,7 +340,7 @@ function App() {
 
     // 保存していない編集があるままウィンドウを閉じようとしたとき（main.go の WindowClosing のフック）
     Events.On('close-requested', () => {
-      setCloseConfirmOpen(true)
+      setUnsavedConfirm({ action: 'quit' })
     })
 
     Events.On('transcribe-complete', () => {
@@ -346,7 +367,7 @@ function App() {
       <div className="main-content">
         {movieImportOpen && (
           <MovieImportDialog
-            onImported={outDir => { setMovieImportOpen(false); openDirectory(outDir) }}
+            onImported={outDir => { setMovieImportOpen(false); requestOpenDirectory(outDir) }}
             onOpenSettings={() => setSettingsOpen(true)}
             onClose={() => setMovieImportOpen(false)}
           />
@@ -452,7 +473,13 @@ function App() {
 
       {/* Movie Import から開くこともあるので、その上に重なるよう最後に置く */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
-      {closeConfirmOpen && <CloseConfirmDialog onClose={() => setCloseConfirmOpen(false)} />}
+      {unsavedConfirm && (
+        <UnsavedConfirmDialog
+          action={unsavedConfirm.action}
+          onConfirm={handleUnsavedConfirm}
+          onClose={() => setUnsavedConfirm(null)}
+        />
+      )}
     </div>
   )
 }

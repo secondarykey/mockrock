@@ -36,11 +36,17 @@
     "saved": "Saved",
     "saveFailed": "Save failed"
   },
-  "closeConfirm": {
+  "unsaved": {
     "title": "Unsaved changes",
     "message": "Your changes have not been saved because some files are missing. Saving removes the records of the missing files from the list.",
-    "save": "Save and Quit",
-    "discard": "Quit Without Saving"
+    "quit": {
+      "save": "Save and Quit",
+      "discard": "Quit Without Saving"
+    },
+    "open": {
+      "save": "Save and Open",
+      "discard": "Open Without Saving"
+    }
   },
   "player": {
     "empty": "Select a file to play",
