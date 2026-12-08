@@ -1,13 +1,13 @@
 package transcribe
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/csv"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -206,7 +206,7 @@ func runWhisper(whisperPath, modelPath, wavPath, lang string) (string, error) {
 		"-l", lang,
 		"--no-timestamps",
 	}
-	cmd := exec.Command(whisperPath, args...)
+	cmd := command(context.Background(), whisperPath, args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
