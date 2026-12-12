@@ -27,6 +27,20 @@ The standalone mains under `_cmd/` (mp4split.go, version.go) share one directory
 
 No test files exist in this project. No linter configuration.
 
+### Checking the UI without taking over the desktop
+
+Do not drive the real window with desktop automation (it takes the user's mouse, keyboard and screen). Build the Wails Server Build and open it in a browser tab instead — bindings and Go events work there (generic how-to: wails3 skill, `references/ui-check-in-browser.md`):
+
+```bash
+cd _cmd/mockrock/frontend && npx vite build && cd ..        # the server build embeds frontend/dist
+go build -tags server -o <scratch>/mockrock-server.exe .    # not into bin/ or the repo
+APPDATA=<scratch>/appdata-test WAILS_SERVER_PORT=8765 <scratch>/mockrock-server.exe
+# open http://localhost:8765/ ; afterwards close the tab and stop only that process (by path)
+```
+
+- `APPDATA` must point to a scratch folder: settings (including `persons`) live in `%APPDATA%\mockrock\settings.json`, and the user often has Mockrock running. A fresh folder also shows the first-run defaults. Leave `LOCALAPPDATA` alone unless you need an unprepared `tts` / `tools` setup.
+- Not available in the server build (check these in the real app, `wails3 dev`, only after asking the user): the Open Directory / file pickers (type the path into the field instead where there is one), the close confirmation (`WindowClosing` hook), `window-focus` and the IME recovery that depends on it.
+
 ## Skills (index)
 
 Project-specific skills live in `_docs/skills/<name>/` (`SKILL.md` + `references/`) and are committed with the code. They are plain Markdown, usable by any agent: read the relevant one before working in its area; keep it updated when the behavior it describes changes.
