@@ -11,11 +11,13 @@
 ```
 App.tsx
  ├─ ツールバー: [List | TTS] タブ ─ <MasterVolume/> ─ ⚙（画面によらずこれだけ）
- ├─ SettingsDialog: Transcribe（whisper）/ Movie Import（ffmpeg）/ TTS Server（Host / Port / Irodori-TTS の用意 /
+ ├─ SettingsDialog: Transcribe（ツールの用意・whisper）/ Movie Import（ffmpeg。ツールを Mockrock で用意するなら出さない）/ TTS Server（Host / Port / Irodori-TTS の用意 /
  │    Auto release / Output）。起動の設定は自前のサーバが止まっている間だけ変えられる（Auto release と Output はいつでも）
  │    Irodori-TTS の用意は <select>（Mockrock で用意する / 自分で用意したものを使う）。
  │    managed: 状態（未準備・準備済み・更新があります・GPU が無い）と 準備 / 更新（準備中は Stop で取り消し）、
  │      準備中は段階名とプログレスバー（量の分からない段階は点滅）。状態は useSetup（GetSetupStatus と voice-setup-progress）
+ │      状態の行・ボタン・プログレスバーは SetupRow（文字起こしのツールの準備と共通。そちらは useToolsSetup）。
+ │      「更新があります」は一度準備を終えた後で版が変わったときだけ（途中で止めた初回は「未準備」）
  │    手動: Directory / uv / Extra（従来どおり）
  └─ voiceMode で切り替え。VoiceView は一度開いたら隠すだけ（active=false で display:none）、一覧画面は List のときだけ描く
 

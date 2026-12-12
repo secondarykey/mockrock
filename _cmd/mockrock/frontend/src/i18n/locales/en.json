@@ -103,6 +103,7 @@
     "themeDark": "Dark",
     "system": "System",
     "transcribe": "Transcribe",
+    "tools": "Tools:",
     "whisper": "Whisper CLI:",
     "model": "Model:",
     "modelPlaceholder": "Path to .bin model file",
@@ -119,8 +120,8 @@
     "autoReleaseTitle": "Stop the server started here this many minutes after the last Generate",
     "minutes": "min",
     "output": "Output:",
-    "irodoriManaged": "Prepared by Mockrock",
-    "irodoriManual": "My own installation",
+    "managed": "Prepared by Mockrock",
+    "manual": "My own installation",
     "irodoriDir": "Directory:",
     "setup": "Set up",
     "setupUpdate": "Update"
@@ -278,7 +279,11 @@
       "trashAborted": "move to recycle bin aborted",
       "unknownLanguage": "unknown language: {{code}}",
       "unknownTheme": "unknown theme: {{theme}}",
-      "noGPU": "No NVIDIA GPU found"
+      "noGPU": "No NVIDIA GPU found",
+      "toolsSettingUp": "The transcription tools are being set up",
+      "toolsNotReady": "The transcription tools are not set up",
+      "setupUnsupported": "Setup is not available on this system",
+      "toolsBusy": "Transcription or movie import is running"
     }
   },
   "setup": {
@@ -295,7 +300,10 @@
       "irodori": "Getting Irodori-TTS",
       "sync": "Preparing the Python environment",
       "model": "Getting the models",
-      "clean": "Cleaning up"
+      "clean": "Cleaning up",
+      "whisper": "Getting whisper.cpp",
+      "whisperModel": "Getting the whisper model",
+      "ffmpeg": "Getting FFmpeg"
     }
   }
 }

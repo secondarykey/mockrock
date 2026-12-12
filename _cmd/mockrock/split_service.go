@@ -130,16 +130,22 @@ func (s *SplitService) SplitMovie(moviePath, outDir string, force bool) error {
 		return errorT("go.error.alreadyRunning")
 	}
 
-	tcfg := s.transcribeSvc.GetConfig()
-	if tcfg.Model == "" {
-		return errorT("go.error.modelPathRequired")
+	tl, err := s.transcribeSvc.tools()
+	if err != nil {
+		return err
 	}
+	tcfg := s.transcribeSvc.GetConfig()
 
 	if outDir == "" {
 		outDir = split.DefaultOutDir(moviePath)
 	}
 
 	scfg := s.GetConfig()
+	// Mockrock が用意した ffmpeg（自分で用意したものなら設定の ffmpeg）
+	ffmpeg := scfg.FFmpeg
+	if tl.ffmpeg != "" {
+		ffmpeg = tl.ffmpeg
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -152,9 +158,9 @@ func (s *SplitService) SplitMovie(moviePath, outDir string, force bool) error {
 	cfg := &split.Config{
 		Detect: transcribe.SplitConfig{
 			Ctx:         ctx,
-			FFmpeg:      scfg.FFmpeg,
-			Whisper:     tcfg.Whisper,
-			Model:       tcfg.Model,
+			FFmpeg:      ffmpeg,
+			Whisper:     tl.whisper,
+			Model:       tl.model,
 			Lang:        tcfg.Lang,
 			Pad:         scfg.Pad,
 			MinDuration: scfg.MinDuration,

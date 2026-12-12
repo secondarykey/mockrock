@@ -1,21 +1,18 @@
 package tts
 
 import (
-	"archive/zip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/secondarykey/mockrock/fetch"
 )
 
 // Mockrock が用意する Irodori-TTS 一式（managed）。
@@ -34,22 +31,17 @@ const (
 	ManagedExtra = "cu128"
 )
 
-type pinnedFile struct {
-	URL    string
-	SHA256 string
-}
-
 var (
-	uvFile = pinnedFile{
+	uvFile = fetch.File{
 		URL:    "https://github.com/astral-sh/uv/releases/download/" + UVVersion + "/uv-x86_64-pc-windows-msvc.zip",
 		SHA256: "6590eab7ee7abf178b34ac8213e3b9ecff61c79c04a4f84cc381481cd0269113",
 	}
-	gitFile = pinnedFile{
+	gitFile = fetch.File{
 		URL:    "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-" + GitVersion + "-64-bit.zip",
 		SHA256: "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
 	}
 	// GitHub が作る zip はハッシュが保証されないので、zip のコメントに入るコミットで確かめる
-	irodoriURL = "https://github.com/Aratako/Irodori-TTS/archive/" + IrodoriCommit + ".zip"
+	irodoriFile = fetch.File{URL: "https://github.com/Aratako/Irodori-TTS/archive/" + IrodoriCommit + ".zip"}
 )
 
 // modelScript はサーバが初回の生成で取りに行くモデルを先に取得する（生成で急に待たされないように）。
@@ -122,7 +114,7 @@ func (in Install) Env() []string {
 		"HF_HUB_DISABLE_SYMLINKS_WARNING=1",
 	}
 	// git が無い PC のために取得した MinGit（依存の silentcipher を git から取るのに要る）
-	if cmd := filepath.Join(in.gitDir(), "cmd"); isFile(filepath.Join(cmd, "git.exe")) {
+	if cmd := filepath.Join(in.gitDir(), "cmd"); fetch.IsFile(filepath.Join(cmd, "git.exe")) {
 		env = append(env, "PATH="+cmd+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	return env
@@ -138,12 +130,13 @@ func (in Install) Ready() bool {
 	rec := in.load()
 	return rec.UV == UVVersion && rec.Irodori == IrodoriCommit && rec.Extra == ManagedExtra &&
 		rec.Synced && rec.Model &&
-		isFile(in.uvPath()) && isFile(filepath.Join(in.Dir(), ServerScript))
+		fetch.IsFile(in.uvPath()) && fetch.IsFile(filepath.Join(in.Dir(), ServerScript))
 }
 
-// Installed は一度でも準備したか（版が古くなったのか、まだ準備していないのかを分ける）
+// Installed は一度でも準備を終えたか（版が古くなったのか、まだ準備していない・途中なのかを分ける）
 func (in Install) Installed() bool {
-	return in.load().Irodori != ""
+	rec := in.load()
+	return rec.Irodori != "" && rec.Model
 }
 
 func (in Install) load() installRecord {
@@ -235,9 +228,9 @@ func (s *Server) setup(ctx context.Context, in Install, progress func(SetupProgr
 	s.log("[mockrock] gpu: " + gpu)
 
 	// git は PC にあればそれを使う
-	if _, err := exec.LookPath("git"); err != nil && (rec.Git != GitVersion || !isFile(filepath.Join(in.gitDir(), "cmd", "git.exe"))) {
+	if _, err := exec.LookPath("git"); err != nil && (rec.Git != GitVersion || !fetch.IsFile(filepath.Join(in.gitDir(), "cmd", "git.exe"))) {
 		step(StepGit)
-		if err := s.fetchZip(ctx, in, StepGit, gitFile.URL, gitFile.SHA256, "", false, in.gitDir(), progress); err != nil {
+		if err := fetchZip(ctx, in, StepGit, gitFile, fetch.ZipOptions{}, in.gitDir(), progress); err != nil {
 			return err
 		}
 		rec.Git = GitVersion
@@ -246,9 +239,9 @@ func (s *Server) setup(ctx context.Context, in Install, progress func(SetupProgr
 		}
 	}
 
-	if rec.UV != UVVersion || !isFile(in.uvPath()) {
+	if rec.UV != UVVersion || !fetch.IsFile(in.uvPath()) {
 		step(StepUV)
-		if err := s.fetchZip(ctx, in, StepUV, uvFile.URL, uvFile.SHA256, "", false, filepath.Join(in.Base, "uv"), progress); err != nil {
+		if err := fetchZip(ctx, in, StepUV, uvFile, fetch.ZipOptions{}, filepath.Join(in.Base, "uv"), progress); err != nil {
 			return err
 		}
 		rec.UV = UVVersion
@@ -257,11 +250,11 @@ func (s *Server) setup(ctx context.Context, in Install, progress func(SetupProgr
 		}
 	}
 
-	if rec.Irodori != IrodoriCommit || !isFile(filepath.Join(in.Dir(), ServerScript)) {
+	if rec.Irodori != IrodoriCommit || !fetch.IsFile(filepath.Join(in.Dir(), ServerScript)) {
 		step(StepIrodori)
 		// 置き換えると .venv も無くなるので、依存は入れ直す
 		rec.Synced = false
-		if err := s.fetchZip(ctx, in, StepIrodori, irodoriURL, "", IrodoriCommit, true, in.Dir(), progress); err != nil {
+		if err := fetchZip(ctx, in, StepIrodori, irodoriFile, fetch.ZipOptions{Commit: IrodoriCommit, Strip: true}, in.Dir(), progress); err != nil {
 			return err
 		}
 		rec.Irodori = IrodoriCommit
@@ -305,166 +298,9 @@ func (s *Server) setup(ctx context.Context, in Install, progress func(SetupProgr
 	return nil
 }
 
-// fetchZip は zip を取得して dst に展開する。
-// sha256 があればハッシュを、commit があれば zip のコメント（GitHub の archive はコミットが入る）を確かめる。
-// strip なら先頭のディレクトリ（Irodori-TTS-<commit>/）を外す。
-// 一時ディレクトリに展開してから dst と入れ替えるので、途中で止まっても dst は壊れない
-func (s *Server) fetchZip(ctx context.Context, in Install, step, url, sha, commit string, strip bool, dst string, progress func(SetupProgress)) error {
-
-	dlDir := filepath.Join(in.Base, "downloads")
-	if err := os.MkdirAll(dlDir, 0o755); err != nil {
-		return err
-	}
-	zipPath := filepath.Join(dlDir, step+".zip")
-	if err := download(ctx, url, zipPath, sha, func(done, total int64) {
+// fetchZip は zip を取得して dst に展開する（進み具合は step として知らせる）
+func fetchZip(ctx context.Context, in Install, step string, f fetch.File, opt fetch.ZipOptions, dst string, progress func(SetupProgress)) error {
+	return fetch.InstallZip(ctx, filepath.Join(in.Base, "downloads"), step, f, opt, dst, func(done, total int64) {
 		progress(SetupProgress{Step: step, Done: done, Total: total})
-	}); err != nil {
-		return err
-	}
-	defer os.Remove(zipPath)
-
-	tmp := dst + ".tmp"
-	os.RemoveAll(tmp)
-	if err := unzip(zipPath, tmp, commit, strip); err != nil {
-		os.RemoveAll(tmp)
-		return err
-	}
-	if err := os.RemoveAll(dst); err != nil {
-		os.RemoveAll(tmp)
-		return err
-	}
-	return os.Rename(tmp, dst)
-}
-
-// download は url を path へ取得する（path.part に書いてから置く）。sha256 があれば確かめる
-func download(ctx context.Context, url, path, sha string, progress func(done, total int64)) error {
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("download %s: %s", url, res.Status)
-	}
-
-	part := path + ".part"
-	f, err := os.Create(part)
-	if err != nil {
-		return err
-	}
-	h := sha256.New()
-	total := res.ContentLength
-	var done int64
-	buf := make([]byte, 256*1024)
-	last := time.Time{}
-	for {
-		n, rerr := res.Body.Read(buf)
-		if n > 0 {
-			if _, err := f.Write(buf[:n]); err != nil {
-				f.Close()
-				return err
-			}
-			h.Write(buf[:n])
-			done += int64(n)
-			if time.Since(last) > 200*time.Millisecond {
-				progress(done, total)
-				last = time.Now()
-			}
-		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			f.Close()
-			return rerr
-		}
-	}
-	progress(done, total)
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if sha != "" {
-		if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, sha) {
-			os.Remove(part)
-			return fmt.Errorf("download %s: sha256 mismatch (got %s)", url, got)
-		}
-	}
-	return os.Rename(part, path)
-}
-
-// unzip は src を dst に展開する。commit があれば zip のコメントと一致するか確かめる
-func unzip(src, dst, commit string, strip bool) error {
-
-	r, err := zip.OpenReader(src)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-
-	if commit != "" && strings.TrimSpace(r.Comment) != commit {
-		return fmt.Errorf("%s: unexpected archive (commit %q)", filepath.Base(src), r.Comment)
-	}
-
-	root, err := filepath.Abs(dst)
-	if err != nil {
-		return err
-	}
-	for _, zf := range r.File {
-		name := zf.Name
-		if strip {
-			i := strings.Index(name, "/")
-			if i < 0 {
-				continue
-			}
-			name = name[i+1:]
-		}
-		if name == "" {
-			continue
-		}
-		p := filepath.Join(root, filepath.FromSlash(name))
-		// zip の中の ../ で外へ書かない
-		if p != root && !strings.HasPrefix(p, root+string(os.PathSeparator)) {
-			return fmt.Errorf("%s: invalid path %q", filepath.Base(src), zf.Name)
-		}
-		if zf.FileInfo().IsDir() {
-			if err := os.MkdirAll(p, 0o755); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := extractFile(zf, p); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func extractFile(zf *zip.File, p string) error {
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
-	rc, err := zf.Open()
-	if err != nil {
-		return err
-	}
-	defer rc.Close()
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, zf.Mode()|0o200)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(f, rc); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-func isFile(p string) bool {
-	fi, err := os.Stat(p)
-	return err == nil && !fi.IsDir()
+	})
 }

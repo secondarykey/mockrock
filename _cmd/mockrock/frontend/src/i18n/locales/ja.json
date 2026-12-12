@@ -103,6 +103,7 @@
     "themeDark": "ダーク",
     "system": "システムに合わせる",
     "transcribe": "文字起こし",
+    "tools": "ツール:",
     "whisper": "Whisper CLI:",
     "model": "モデル:",
     "modelPlaceholder": ".bin モデルファイルのパス",
@@ -119,8 +120,8 @@
     "autoReleaseTitle": "ここから起動したサーバを、最後の生成からこの分数がたったら停止します",
     "minutes": "分",
     "output": "出力先:",
-    "irodoriManaged": "Mockrock で用意する",
-    "irodoriManual": "自分で用意したものを使う",
+    "managed": "Mockrock で用意する",
+    "manual": "自分で用意したものを使う",
     "irodoriDir": "ディレクトリ:",
     "setup": "準備",
     "setupUpdate": "更新"
@@ -278,7 +279,11 @@
       "trashAborted": "ごみ箱への移動が中断されました",
       "unknownLanguage": "不明な言語です: {{code}}",
       "unknownTheme": "不明な配色です: {{theme}}",
-      "noGPU": "NVIDIA の GPU が見つかりません"
+      "noGPU": "NVIDIA の GPU が見つかりません",
+      "toolsSettingUp": "文字起こしのツールを準備しています",
+      "toolsNotReady": "文字起こしのツールが準備されていません",
+      "setupUnsupported": "この環境では準備できません",
+      "toolsBusy": "文字起こし・動画の取り込みの実行中です"
     }
   },
   "setup": {
@@ -295,7 +300,10 @@
       "irodori": "Irodori-TTS の取得",
       "sync": "Python 環境の準備",
       "model": "モデルの取得",
-      "clean": "後片付け"
+      "clean": "後片付け",
+      "whisper": "whisper.cpp の取得",
+      "whisperModel": "whisper のモデルの取得",
+      "ffmpeg": "FFmpeg の取得"
     }
   }
 }

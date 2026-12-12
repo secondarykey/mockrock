@@ -106,6 +106,14 @@ func (s *Settings) Load(name string, v any) error {
 	return nil
 }
 
+// Has はセクションがあるか（以前から使っているかを既定値の決め方に使う）
+func (s *Settings) Has(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.sections[name]
+	return ok
+}
+
 // Save はセクションを書き換えてファイルへ保存する
 func (s *Settings) Save(name string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")

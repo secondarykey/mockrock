@@ -7,20 +7,21 @@ import * as VoiceService from '@bindings/voiceservice.js'
 import * as UIService from '@bindings/uiservice.js'
 import Modal from './Modal'
 import { VoiceConfig, errorText } from './voice'
-import { useSetup, isSetupStep } from './useSetup'
+import { useSetup, useToolsSetup } from './useSetup'
+import SetupRow from './SetupRow'
 import i18n, { languages } from '../i18n'
 import { themes, applyTheme } from '../theme'
 
 interface TranscribeConfig {
+  managed: boolean
   whisper: string
   model: string
   lang: string
 }
 
-// 文字起こし・動画の取り込みに要る設定が揃っているか（whisper のモデルが要る）
+// 文字起こし・動画の取り込みを始められるか（ツールの準備・モデルの指定が済んでいるか）
 export async function toolsReady(): Promise<boolean> {
-  const cfg = (await TranscribeService.GetConfig()) as TranscribeConfig
-  return !!cfg.model
+  return TranscribeService.ToolsReady()
 }
 
 interface Props {
@@ -43,6 +44,7 @@ export default function SettingsDialog({ onClose }: Props) {
   // serverError はサーバの異常終了・準備の失敗の理由
   const [serverError, setServerError] = useState('')
   const { status: setup, progress } = useSetup()
+  const tools = useToolsSetup()
 
   useEffect(() => {
     UIService.GetLanguage().then(info => setLanguage(info.setting))
@@ -123,7 +125,24 @@ export default function SettingsDialog({ onClose }: Props) {
     if (!setup.gpu) return t('setup.noGpu')
     return setup.installed ? t('setup.outdated') : t('setup.notReady')
   }
-  const mb = (b: number) => (b / 2 ** 20).toFixed(1) + ' MB'
+
+  const startToolsSetup = async () => {
+    tools.setError('')
+    try {
+      await TranscribeService.SetupTools()
+    } catch (e) {
+      tools.setError(errorText(e))
+    }
+  }
+
+  const toolsText = () => {
+    const st = tools.status
+    if (!st) return ''
+    if (!st.supported) return t('setup.unsupported')
+    if (st.running) return t('setup.running')
+    if (st.ready) return t('setup.ready', { version: st.version })
+    return st.installed ? t('setup.outdated') : t('setup.notReady')
+  }
 
   return (
     <Modal className="settings-dialog" title={t('settings.title')} onClose={onClose}>
@@ -153,6 +172,21 @@ export default function SettingsDialog({ onClose }: Props) {
           <section className="settings-section">
             <h4>{t('settings.transcribe')}</h4>
             <div className="form-row">
+              <label>{t('settings.tools')}</label>
+              <select value={tc.managed ? 'managed' : 'manual'} disabled={!!tools.status?.running}
+                onChange={e => patchTc({ managed: e.target.value === 'managed' })}>
+                <option value="managed">{t('settings.managed')}</option>
+                <option value="manual">{t('settings.manual')}</option>
+              </select>
+            </div>
+
+            {tc.managed ? (tools.status && (
+              <SetupRow text={toolsText()} ready={tools.status.ready} running={tools.status.running}
+                installed={tools.status.installed} canStart={tools.status.supported} title={tools.status.dir}
+                progress={tools.progress} error={tools.error}
+                onStart={startToolsSetup} onCancel={() => TranscribeService.CancelToolsSetup()} />
+            )) : (<>
+            <div className="form-row">
               <label>{t('settings.whisper')}</label>
               <div className="input-with-btn">
                 <input value={tc.whisper} onChange={e => patchTc({ whisper: e.target.value })} />
@@ -168,6 +202,7 @@ export default function SettingsDialog({ onClose }: Props) {
                 <button onClick={() => pick(TranscribeService.SelectModelFile, p => patchTc({ model: p }))}>...</button>
               </div>
             </div>
+            </>)}
 
             <div className="form-row">
               <label>{t('settings.language')}</label>
@@ -175,7 +210,8 @@ export default function SettingsDialog({ onClose }: Props) {
             </div>
           </section>
 
-          <section className="settings-section">
+          {/* Mockrock が用意するなら ffmpeg も用意したものを使う */}
+          {!tc.managed && <section className="settings-section">
             <h4>{t('settings.movieImport')}</h4>
             <div className="form-row">
               <label>{t('settings.ffmpeg')}</label>
@@ -184,7 +220,7 @@ export default function SettingsDialog({ onClose }: Props) {
                 <button onClick={() => pick(SplitService.SelectFFmpegBinary, setFfmpeg)}>...</button>
               </div>
             </div>
-          </section>
+          </section>}
 
           <section className="settings-section">
             <h4>{t('settings.ttsServer')}</h4>
@@ -204,39 +240,17 @@ export default function SettingsDialog({ onClose }: Props) {
               <label>{t('settings.irodori')}</label>
               <select value={voice.managed ? 'managed' : 'manual'} disabled={locked}
                 onChange={e => patchVoice({ managed: e.target.value === 'managed' })}>
-                <option value="managed">{t('settings.irodoriManaged')}</option>
-                <option value="manual">{t('settings.irodoriManual')}</option>
+                <option value="managed">{t('settings.managed')}</option>
+                <option value="manual">{t('settings.manual')}</option>
               </select>
             </div>
 
             {voice.managed ? (setup && (
-              <div className="form-row">
-                <div className="setup-row">
-                  <span className={`setup-status${setup.ready && !settingUp ? ' ready' : ''}`}
-                    title={setup.gpu ? `${setup.gpu}\n${setup.dir}` : setup.dir}>{setupText()}</span>
-                  {settingUp ? (
-                    <button className="stop-btn" onClick={() => VoiceService.CancelSetup()}>{t('common.stop')}</button>
-                  ) : !setup.ready && (
-                    <button className="primary" onClick={startSetup}
-                      disabled={locked || !setup.supported || !setup.gpu}>
-                      {setup.installed ? t('settings.setupUpdate') : t('settings.setup')}
-                    </button>
-                  )}
-                </div>
-                {settingUp && progress && (
-                  <div className="setup-progress">
-                    <div className="progress-bar-container">
-                      <div className={`progress-bar-fill${progress.total > 0 ? '' : ' indeterminate'}`}
-                        style={{ width: progress.total > 0 ? `${Math.min(100, progress.done / progress.total * 100)}%` : '100%' }} />
-                    </div>
-                    <div className="progress-info">
-                      <span>{isSetupStep(progress.step) ? t(`setup.step.${progress.step}`) : progress.step}</span>
-                      <span>{progress.total > 0 ? `${mb(progress.done)} / ${mb(progress.total)}` : ''}</span>
-                    </div>
-                  </div>
-                )}
-                {serverError && <div className="server-error">{serverError}</div>}
-              </div>
+              <SetupRow text={setupText()} ready={setup.ready} running={settingUp} installed={setup.installed}
+                canStart={!locked && setup.supported && !!setup.gpu}
+                title={setup.gpu ? `${setup.gpu}\n${setup.dir}` : setup.dir}
+                progress={progress} error={serverError}
+                onStart={startSetup} onCancel={() => VoiceService.CancelSetup()} />
             )) : (<>
             <div className="form-row">
               <label>{t('settings.irodoriDir')}</label>

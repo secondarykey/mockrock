@@ -152,7 +152,21 @@ wails3 task local:build-info                      # ビルド情報の反映だ�
 
 ### 外部ツール
 
-パスはツールバーの ⚙ から開く **Settings** で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。未設定のまま Transcribe / Movie Import の Import を押すと Settings が開きます。
+文字起こし（whisper.cpp とモデル）と Movie Import（ffmpeg）に使うツールは、ツールバーの ⚙ から開く **Settings** の「文字起こし」で「Mockrock で用意する」か「自分で用意したものを使う」かを選びます。初めて使うときは前者が既定で、以前から設定していれば後者のままです。準備が済んでいない（またはパスが未設定の）まま Transcribe / Movie Import の Import を押すと Settings が開きます。
+
+#### Mockrock で用意する
+
+**準備** を押すと、次のものを `%LOCALAPPDATA%\mockrock\tools` に取得します（版は Mockrock ごとに固定。合わせて約 3 GB、取得中は一時的にさらに約 0.7 GB）。
+
+- whisper.cpp（NVIDIA の GPU があれば CUDA 版、無ければ CPU 版）
+- モデル `ggml-large-v3-turbo.bin`
+- ffmpeg（gyan.dev の essentials ビルドの `ffmpeg.exe`）
+
+進み具合は設定画面に出ます。途中で止めても、次は取得の途中から続けます。Mockrock の更新で取得する版が変わると「更新があります」と出て、**更新** で入れ替わります。消すときは `%LOCALAPPDATA%\mockrock\tools` を消します（ほかの場所には書きません）。
+
+#### 自分で用意したものを使う
+
+パスは Settings で指定します（whisper.cpp の CLI・モデル・言語、ffmpeg）。一度設定すれば設定ファイル（下記）に保存され、次回以降は設定なしで動きます。
 
 1. **whisper.cpp CLI バイナリ**
    - https://github.com/ggml-org/whisper.cpp/releases から Windows 用をダウンロード
@@ -180,7 +194,7 @@ wails3 task local:build-info                      # ビルド情報の反映だ�
 | セクション | 内容 |
 |------------|------|
 | `ui` | 表示言語・配色（どちらも空ならシステムに合わせる） |
-| `transcribe` | whisper.cpp の CLI・モデル・言語 |
+| `transcribe` | ツールを Mockrock で用意するか（`managed`）、whisper.cpp の CLI・モデル・言語 |
 | `split` | ffmpeg と Movie Import のオプション |
 | `voice` | 音声作成のサーバ設定・出力先 |
 | `persons` | 音声作成の人物 |
@@ -292,7 +306,8 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 ## パッケージ構成
 
 - `audio/` — TSV リストファイル管理（`ListFile` / `Transcription`）。SHA-256 ハッシュでファイルを識別しリネームを追跡
-- `transcribe/` — whisper.cpp / ffmpeg の実行（OGG→WAV 変換、文字起こし、台詞区間の検出、無音検出、区間の切り出し）
+- `transcribe/` — whisper.cpp / ffmpeg の実行（OGG→WAV 変換、文字起こし、台詞区間の検出、無音検出、区間の切り出し）と、Mockrock が用意するツールの取得（`install.go`）
+- `fetch/` — 用意する環境の取得・展開の共通部分（ハッシュの確認、途中からの再開、zip の展開）
 - `tts/` — Irodori-TTS（Gradio API）クライアント、人物（`Person`）の保存、uv 経由のサーバ起動・停止、生成中の負荷の検出（GPU メモリのあふれ・他のアプリの GPU / CPU 使用）
 - `split/` — 上記を組み合わせて動画を WAV 群と `list.tsv` に書き出す（CLI・アプリ共通）
 - `_cmd/mockrock/` — Wails v3 アプリ本体（独立モジュール、上記パッケージを利用）

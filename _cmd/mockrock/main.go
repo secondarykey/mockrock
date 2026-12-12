@@ -94,6 +94,8 @@ func main() {
 		log.Fatal(err)
 	}
 	fileSvc.onRenamed = voiceSvc.applyRenames
+	transcribeSvc.detectGPU = voiceSvc.detectGPU
+	transcribeSvc.splitting = splitSvc.running.Load
 
 	sub, _ := fs.Sub(assets, "frontend/dist")
 

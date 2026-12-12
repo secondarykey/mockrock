@@ -60,6 +60,8 @@ Windows 以外は `Setpgid` でプロセスグループを作り、`kill(-pgid)`
 
 ## Mockrock が用意する環境（managed、`tts/install.go`）
 
+取得・展開（ハッシュの確認、zip の展開と入れ替え）は `fetch` パッケージ（文字起こしのツールの準備 `transcribe/install.go` と共通）。
+
 設定 `voice.managed` が true なら、`serverConfig()` は `Install.Config` を返し、起動に使うディレクトリ・uv・環境変数が
 すべて `%LOCALAPPDATA%\mockrock\tts`（`Install.Base`）の下になる。⚙ の **準備** が `VoiceService.Setup` → `Server.Setup` を呼ぶ。
 

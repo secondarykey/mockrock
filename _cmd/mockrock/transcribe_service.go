@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
+	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/secondarykey/mockrock/transcribe"
@@ -10,9 +15,17 @@ import (
 )
 
 type TranscribeConfig struct {
+	// Managed なら Mockrock が用意した whisper.cpp・モデル・ffmpeg を使う（Whisper / Model と
+	// 動画の取り込みの ffmpeg の指定は使わない）
+	Managed bool   `json:"managed"`
 	Whisper string `json:"whisper"`
 	Model   string `json:"model"`
 	Lang    string `json:"lang"`
+}
+
+// tools は実際に使う whisper・モデル・ffmpeg のパス
+type tools struct {
+	whisper, model, ffmpeg string
 }
 
 type TranscribeService struct {
@@ -22,6 +35,18 @@ type TranscribeService struct {
 	config   TranscribeConfig
 	stopped  atomic.Bool
 	running  atomic.Bool
+
+	// install は Mockrock が用意するツールの置き場所
+	install transcribe.Install
+	// settingUp はツールの準備中。その間は文字起こし・動画の取り込みを始めない
+	settingUp   atomic.Bool
+	mu          sync.Mutex
+	setupCancel context.CancelFunc
+
+	// detectGPU は NVIDIA の GPU 名を返す（VoiceService と共有。無ければ空）
+	detectGPU func() string
+	// splitting は動画の取り込み中か（その間はツールを入れ替えない）
+	splitting func() bool
 }
 
 func NewTranscribeService(fileSvc *FileService, settings *Settings) *TranscribeService {
@@ -33,11 +58,120 @@ func NewTranscribeService(fileSvc *FileService, settings *Settings) *TranscribeS
 			Lang:    "ja",
 		},
 	}
+	if cache, err := os.UserCacheDir(); err == nil {
+		s.install = transcribe.Install{Base: filepath.Join(cache, "mockrock", "tools")}
+	}
+	// 初めて使うなら Mockrock が用意する。以前から使っていれば（設定がある）自分で用意したものを使い続ける
+	s.config.Managed = !settings.Has("transcribe") && transcribe.SetupSupported()
 	// 壊れていても既定値で動けるので、ログに残すだけにする
 	if err := settings.Load("transcribe", &s.config); err != nil {
 		log.Print(err)
 	}
 	return s
+}
+
+// tools は実際に使うツールを返す。準備が済んでいなければ（モデルが無ければ）エラー
+func (s *TranscribeService) tools() (tools, error) {
+	if s.settingUp.Load() {
+		return tools{}, errorT("go.error.toolsSettingUp")
+	}
+	cfg := s.config
+	if cfg.Managed {
+		if !s.install.Ready() {
+			return tools{}, errorT("go.error.toolsNotReady")
+		}
+		return tools{whisper: s.install.Whisper(), model: s.install.Model(), ffmpeg: s.install.FFmpeg()}, nil
+	}
+	if cfg.Model == "" {
+		return tools{}, errorT("go.error.modelPathRequired")
+	}
+	return tools{whisper: cfg.Whisper, model: cfg.Model}, nil
+}
+
+// ToolsReady は文字起こし・動画の取り込みを始められるか（できなければフロントは設定画面を開く）
+func (s *TranscribeService) ToolsReady() bool {
+	_, err := s.tools()
+	return err == nil
+}
+
+// ToolsStatus は Mockrock が用意するツールの状態（設定画面の表示用）
+type ToolsStatus struct {
+	Supported bool   `json:"supported"`
+	Ready     bool   `json:"ready"`
+	Installed bool   `json:"installed"`
+	Running   bool   `json:"running"`
+	Version   string `json:"version"`
+	Dir       string `json:"dir"`
+}
+
+func (s *TranscribeService) GetToolsStatus() ToolsStatus {
+	version := transcribe.WhisperBuild
+	if v := s.install.Variant(); v != "" {
+		version += " / " + strings.ToUpper(v)
+	}
+	return ToolsStatus{
+		Supported: transcribe.SetupSupported() && s.install.Base != "",
+		Ready:     s.install.Ready(),
+		Installed: s.install.Installed(),
+		Running:   s.settingUp.Load(),
+		Version:   version,
+		Dir:       s.install.Base,
+	}
+}
+
+// SetupTools はツールの準備をバックグラウンドで始める。進み具合は tools-setup-progress、
+// 終わりは tools-setup-state（running が false。失敗なら error）で知らせる
+func (s *TranscribeService) SetupTools() error {
+	if s.install.Base == "" || !transcribe.SetupSupported() {
+		return errorT("go.error.setupUnsupported")
+	}
+	if s.running.Load() || (s.splitting != nil && s.splitting()) {
+		return errorT("go.error.toolsBusy")
+	}
+	if !s.settingUp.CompareAndSwap(false, true) {
+		return errorT("go.error.alreadyRunning")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.mu.Lock()
+	s.setupCancel = cancel
+	s.mu.Unlock()
+
+	app := application.Get()
+	app.Event.Emit("tools-setup-state", map[string]any{"running": true})
+	go func() {
+		defer cancel()
+		cuda := s.detectGPU != nil && s.detectGPU() != ""
+		err := s.install.Setup(ctx, cuda, func(p transcribe.SetupProgress) {
+			app.Event.Emit("tools-setup-progress", p)
+		})
+		s.mu.Lock()
+		s.setupCancel = nil
+		s.mu.Unlock()
+		s.settingUp.Store(false)
+		state := map[string]any{"running": false}
+		// 止めたのはエラーにしない
+		if err != nil && !errors.Is(err, context.Canceled) {
+			log.Print(err)
+			state["error"] = err.Error()
+		}
+		app.Event.Emit("tools-setup-state", state)
+	}()
+	return nil
+}
+
+// CancelToolsSetup はツールの準備を止める（取得の途中のファイルは次の準備で続きから取る）
+func (s *TranscribeService) CancelToolsSetup() {
+	s.mu.Lock()
+	cancel := s.setupCancel
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (s *TranscribeService) ServiceShutdown() error {
+	s.CancelToolsSetup()
+	return nil
 }
 
 // SetConfig は設定を反映し、変わっていれば保存する
@@ -54,8 +188,9 @@ func (s *TranscribeService) GetConfig() TranscribeConfig {
 }
 
 func (s *TranscribeService) TranscribeOne(index int) (string, error) {
-	if s.config.Model == "" {
-		return "", errorT("go.error.modelPathRequired")
+	tl, err := s.tools()
+	if err != nil {
+		return "", err
 	}
 	dir, names := s.fileSvc.fileNames()
 	if names == nil {
@@ -68,8 +203,8 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 	oggPath := filepath.Join(dir, names[index])
 
 	cfg := &transcribe.Config{
-		Whisper: s.config.Whisper,
-		Model:   s.config.Model,
+		Whisper: tl.whisper,
+		Model:   tl.model,
 		Lang:    s.config.Lang,
 	}
 
@@ -83,8 +218,9 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 }
 
 func (s *TranscribeService) TranscribeFrom(startIndex int) error {
-	if s.config.Model == "" {
-		return errorT("go.error.modelPathRequired")
+	tl, err := s.tools()
+	if err != nil {
+		return err
 	}
 	dir, names := s.fileSvc.fileNames()
 	if names == nil {
@@ -104,8 +240,8 @@ func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 	total := len(names)
 
 	cfg := &transcribe.Config{
-		Whisper: s.config.Whisper,
-		Model:   s.config.Model,
+		Whisper: tl.whisper,
+		Model:   tl.model,
 		Lang:    s.config.Lang,
 	}
 
