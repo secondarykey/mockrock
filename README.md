@@ -273,6 +273,8 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
 
 ツールバーの **TTS** タブの画面（もう一方の **List** タブが一覧画面）。タブを切り替えても生成結果は残る。[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の Gradio サーバを使います。
 
+> **声の扱いについて** — 参照音声を指定すると、その声に似せた音声を作れます。本人の同意なく実在の人（声優・著名人を含む）の声を複製したり、その人になりすましたりする目的で使わないでください。人を欺く目的の音声（ディープフェイク）も作らないでください。これは Irodori-TTS のモデルカードの「Ethical Restrictions」に沿ったものです。作った音声の使い方の責任は、使う人にあります。
+
 画面は入力（左）と生成結果（右）だけで、人物とサーバの詳細はダイアログで扱います。サーバの設定はツールバーの ⚙（Settings）で行います。
 
 - **入力欄の上** — 人物の選択、**Persons...**（人物の管理）
@@ -334,3 +336,20 @@ Hash[Tab]FileName[Tab]Duration[Tab]Favorite[Tab]Text[Tab]Size[Tab]ModTime
 
 Size / ModTime は起動時のハッシュ再計算をスキップするためのキャッシュです。
 旧形式（5カラム以下、旧 transcribe コマンドのヘッダー付き3カラム）もそのまま読み込め、保存時に新形式へ移行されます。
+
+## ライセンス
+
+Mockrock は [MIT License](LICENSE) です。
+
+Mockrock は次のものを同梱しません。「Mockrock で用意する」を選んだときに、使う人の PC がそれぞれの配布元から取得します。使うときは、それぞれのライセンスに従ってください。
+
+| もの | 取得元 | ライセンス |
+|---|---|---|
+| whisper.cpp | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp) のリリース | MIT |
+| モデル `ggml-large-v3-turbo.bin` | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp)（Hugging Face） | MIT |
+| ffmpeg | [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) の essentials ビルド | GPLv3（展開した場所に `LICENSE` を残します） |
+| Irodori-TTS とそのモデル | [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS)、[Aratako/Irodori-TTS-v4.1-Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) | MIT（モデルには上の「声の扱いについて」の制限があります） |
+| uv | [astral-sh/uv](https://github.com/astral-sh/uv) のリリース | MIT または Apache-2.0 |
+| MinGit（PC に git が無いときだけ） | [git-for-windows/git](https://github.com/git-for-windows/git) のリリース | GPLv2 |
+
+Irodori-TTS が使う Python のパッケージとモデル（PyTorch など）は、Irodori-TTS の準備のときに uv と Irodori-TTS が取得します。
