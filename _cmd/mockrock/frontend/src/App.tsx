@@ -8,7 +8,7 @@ import TranscribePanel from './components/TranscribePanel'
 import MovieImportDialog from './components/MovieImportDialog'
 import ContinuousInput from './components/ContinuousInput'
 import VoiceView from './components/VoiceView'
-import SettingsDialog from './components/SettingsDialog'
+import SettingsDialog, { SettingsTab } from './components/SettingsDialog'
 import UnsavedConfirmDialog from './components/UnsavedConfirmDialog'
 import { MasterVolume } from './volume'
 import './app.css'
@@ -55,6 +55,12 @@ function App() {
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [filterText, setFilterText] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('general')
+  // openSettings は設定画面を開く。tab を渡せばそのタブ、無ければ前に開いていたタブ
+  const openSettings = (tab?: SettingsTab) => {
+    if (tab) setSettingsTab(tab)
+    setSettingsOpen(true)
+  }
   const [movieImportOpen, setMovieImportOpen] = useState(false)
   // 見つからないファイルがあるため保存を見送っている編集があるか（Go の list-unsaved）
   const [unsaved, setUnsaved] = useState(false)
@@ -395,16 +401,16 @@ function App() {
             onClick={() => { setVoiceMode(true); setVoiceOpened(true) }}>{t('toolbar.tts')}</button>
         </nav>
         <MasterVolume />
-        <button className="settings-btn" onClick={() => setSettingsOpen(true)} title={t('toolbar.settings')}>⚙</button>
+        <button className="settings-btn" onClick={() => openSettings()} title={t('toolbar.settings')}>⚙</button>
       </header>
 
-      {voiceOpened && <VoiceView active={voiceMode} listDir={dir} onOpenSettings={() => setSettingsOpen(true)} />}
+      {voiceOpened && <VoiceView active={voiceMode} listDir={dir} onOpenSettings={() => openSettings('voice')} />}
       {!voiceMode && (
       <div className="main-content">
         {movieImportOpen && (
           <MovieImportDialog
             onImported={outDir => { setMovieImportOpen(false); requestOpenDirectory(outDir) }}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => openSettings('transcribe')}
             onClose={() => setMovieImportOpen(false)}
           />
         )}
@@ -501,7 +507,7 @@ function App() {
               fileCount={files.length}
               selectedIndex={selectedIndex}
               onSelectIndex={handleTranscribeSelectIndex}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={() => openSettings('transcribe')}
               onRunningChange={setTranscribing}
               onTranscribeComplete={() => {
                 FileService.GetFiles().then((result: any) => {
@@ -515,7 +521,7 @@ function App() {
       )}
 
       {/* Movie Import から開くこともあるので、その上に重なるよう最後に置く */}
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsDialog tab={settingsTab} onTabChange={setSettingsTab} onClose={() => setSettingsOpen(false)} />}
       {unsavedConfirm && (
         <UnsavedConfirmDialog
           action={unsavedConfirm.action}

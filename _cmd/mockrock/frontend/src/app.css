@@ -595,7 +595,9 @@ audio {
   width: min(560px, 92vw);
 }
 
+/* タブを切り替えても大きさが変わらないよう、いちばん長い「音声作成」に合わせて高さを取る */
 .settings-dialog-body {
+  min-height: 340px;
   padding: 4px 16px 16px;
   overflow-y: auto;
 }
@@ -604,16 +606,31 @@ audio {
   padding-top: 12px;
 }
 
-.settings-section + .settings-section {
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
+/* 設定のタブ（ツールごと）。見た目はツールバーの画面切り替えタブに合わせる */
+.settings-tabs {
+  display: flex;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
 }
 
-.settings-section h4 {
-  margin-bottom: 8px;
-  font-size: 11px;
+.settings-tabs button {
+  padding: 8px 14px;
+  background: transparent;
   color: var(--text-soft);
-  text-transform: uppercase;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+}
+
+.settings-tabs button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.settings-tabs button.active {
+  color: var(--text);
+  border-bottom-color: var(--accent-strong);
 }
 
 .form-row {

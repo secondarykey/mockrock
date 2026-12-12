@@ -11,7 +11,8 @@
 ```
 App.tsx
  ├─ ツールバー: [List | TTS] タブ ─ <MasterVolume/> ─ ⚙（画面によらずこれだけ）
- ├─ SettingsDialog: Transcribe（ツールの用意・whisper）/ Movie Import（ffmpeg。ツールを Mockrock で用意するなら出さない）/ TTS Server（Host / Port / Irodori-TTS の用意 /
+ ├─ SettingsDialog: タブで 全般 / 文字起こし（ツールの用意・whisper）/ 動画の取り込み（ffmpeg。ツールを Mockrock で用意するなら
+ │    用意したパスを変えられない欄で出す）/ 音声作成（TTS サーバ。VoiceView の Start は openSettings('voice') でこのタブを開く）（Host / Port / Irodori-TTS の用意 /
  │    Auto release / Output）。起動の設定は自前のサーバが止まっている間だけ変えられる（Auto release と Output はいつでも）
  │    Irodori-TTS の用意は <select>（Mockrock で用意する / 自分で用意したものを使う）。
  │    managed: 状態（未準備・準備済み・更新があります・GPU が無い）と 準備 / 更新（準備中は Stop で取り消し）、

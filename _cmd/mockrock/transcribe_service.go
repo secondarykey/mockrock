@@ -102,6 +102,7 @@ type ToolsStatus struct {
 	Running   bool   `json:"running"`
 	Version   string `json:"version"`
 	Dir       string `json:"dir"`
+	FFmpeg    string `json:"ffmpeg"`
 }
 
 func (s *TranscribeService) GetToolsStatus() ToolsStatus {
@@ -116,6 +117,7 @@ func (s *TranscribeService) GetToolsStatus() ToolsStatus {
 		Running:   s.settingUp.Load(),
 		Version:   version,
 		Dir:       s.install.Base,
+		FFmpeg:    s.install.FFmpeg(),
 	}
 }
 

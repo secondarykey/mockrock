@@ -54,6 +54,8 @@ export interface ToolsStatus {
   running: boolean
   version: string
   dir: string
+  // ffmpeg は動画の取り込みに使う ffmpeg のパス
+  ffmpeg: string
 }
 
 // ツールの準備の状態・進み具合・失敗の理由を購読する

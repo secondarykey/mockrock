@@ -24,13 +24,20 @@ export async function toolsReady(): Promise<boolean> {
   return TranscribeService.ToolsReady()
 }
 
+// 設定画面のタブ（ツールごと）
+export type SettingsTab = 'general' | 'transcribe' | 'movieImport' | 'voice'
+const TABS: SettingsTab[] = ['general', 'transcribe', 'movieImport', 'voice']
+
 interface Props {
+  // tab は開いているタブ（閉じても App が覚えておき、次も同じタブで開く）
+  tab: SettingsTab
+  onTabChange: (tab: SettingsTab) => void
   onClose: () => void
 }
 
 // アプリの設定（ツールバーの ⚙）。一度決めれば変えないものなので普段は隠しておき、
 // 変わるたびに Go 側へ送って保存する（settings.json の ui / transcribe / split / voice）
-export default function SettingsDialog({ onClose }: Props) {
+export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
   const { t } = useTranslation()
   // language は表示言語の設定（空ならシステムに合わせる）
   const [language, setLanguage] = useState<string | null>(null)
@@ -147,9 +154,14 @@ export default function SettingsDialog({ onClose }: Props) {
   return (
     <Modal className="settings-dialog" title={t('settings.title')} onClose={onClose}>
       {language !== null && theme !== null && tc && split && voice && (
+        <>
+        <div className="settings-tabs">
+          {TABS.map(k => (
+            <button key={k} className={tab === k ? 'active' : ''} onClick={() => onTabChange(k)}>{t(`settings.${k}`)}</button>
+          ))}
+        </div>
         <div className="settings-dialog-body">
-          <section className="settings-section">
-            <h4>{t('settings.general')}</h4>
+          {tab === 'general' && <section className="settings-section">
             <div className="form-row">
               <label>{t('settings.uiLanguage')}</label>
               <select value={language} onChange={e => changeLanguage(e.target.value)}>
@@ -167,10 +179,9 @@ export default function SettingsDialog({ onClose }: Props) {
                 ))}
               </select>
             </div>
-          </section>
+          </section>}
 
-          <section className="settings-section">
-            <h4>{t('settings.transcribe')}</h4>
+          {tab === 'transcribe' && <section className="settings-section">
             <div className="form-row">
               <label>{t('settings.tools')}</label>
               <select value={tc.managed ? 'managed' : 'manual'} disabled={!!tools.status?.running}
@@ -208,22 +219,24 @@ export default function SettingsDialog({ onClose }: Props) {
               <label>{t('settings.language')}</label>
               <input value={tc.lang} onChange={e => patchTc({ lang: e.target.value })} style={{ width: '80px' }} />
             </div>
-          </section>
+          </section>}
 
-          {/* Mockrock が用意するなら ffmpeg も用意したものを使う */}
-          {!tc.managed && <section className="settings-section">
-            <h4>{t('settings.movieImport')}</h4>
+          {tab === 'movieImport' && <section className="settings-section">
             <div className="form-row">
               <label>{t('settings.ffmpeg')}</label>
-              <div className="input-with-btn">
-                <input value={split.ffmpeg} onChange={e => setFfmpeg(e.target.value)} />
-                <button onClick={() => pick(SplitService.SelectFFmpegBinary, setFfmpeg)}>...</button>
-              </div>
+              {/* ツールを Mockrock で用意するなら、ffmpeg も用意したものを使う */}
+              {tc.managed ? (
+                <input value={tools.status?.ffmpeg ?? ''} disabled title={t('settings.managed')} />
+              ) : (
+                <div className="input-with-btn">
+                  <input value={split.ffmpeg} onChange={e => setFfmpeg(e.target.value)} />
+                  <button onClick={() => pick(SplitService.SelectFFmpegBinary, setFfmpeg)}>...</button>
+                </div>
+              )}
             </div>
           </section>}
 
-          <section className="settings-section">
-            <h4>{t('settings.ttsServer')}</h4>
+          {tab === 'voice' && <section className="settings-section">
             <div className="form-row server-addr-row">
               <div className="server-host">
                 <label>{t('settings.host')}</label>
@@ -297,8 +310,9 @@ export default function SettingsDialog({ onClose }: Props) {
                 <button onClick={() => pick(VoiceService.SelectOutputDirectory, p => patchVoice({ outDir: p }))}>...</button>
               </div>
             </div>
-          </section>
+          </section>}
         </div>
+        </>
       )}
     </Modal>
   )
