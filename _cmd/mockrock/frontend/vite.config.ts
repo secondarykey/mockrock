@@ -12,7 +12,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@bindings": path.resolve(__dirname, "bindings/github.com/secondarykey/mockrock/_cmd/mockrock"),
+      "@bindings": path.resolve(import.meta.dirname, "bindings/github.com/secondarykey/mockrock/_cmd/mockrock"),
     },
   },
   plugins: [react(), wails("./bindings")],
