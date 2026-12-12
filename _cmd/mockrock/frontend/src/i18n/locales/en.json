@@ -33,6 +33,9 @@
     "confirmRename": "Confirm Rename?",
     "renamed": "Renamed",
     "renameFailed": "Rename failed",
+    "confirmDelete": "Move to Recycle Bin?",
+    "deleted": "Moved to the Recycle Bin",
+    "deleteFailed": "Delete failed",
     "saved": "Saved",
     "saveFailed": "Save failed"
   },
@@ -257,6 +260,7 @@
       "moviePathRequired": "movie path is required",
       "modelPathRequired": "model path is required",
       "alreadyRunning": "already running",
+      "transcribing": "transcription is running",
       "generating": "generating",
       "nameRequired": "name is required",
       "textRequired": "text is required",

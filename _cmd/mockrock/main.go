@@ -87,6 +87,7 @@ func main() {
 	}
 
 	transcribeSvc := NewTranscribeService(fileSvc, settings)
+	fileSvc.transcribing = transcribeSvc.running.Load
 	splitSvc := NewSplitService(transcribeSvc, settings)
 	voiceSvc, err := NewVoiceService(fileSvc, settings, settingsBase)
 	if err != nil {

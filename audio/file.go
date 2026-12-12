@@ -581,6 +581,26 @@ func (f *ListFile) Add(src, text string) (*Transcription, error) {
 	return t, nil
 }
 
+// Remove は一覧から index の行を外す。ファイルには触れない（消すのは呼び出し側）。保存も呼び出し側で行う
+func (f *ListFile) Remove(index int) (*Transcription, error) {
+	if index < 0 || index >= len(f.Lines) {
+		return nil, xerrors.Errorf("index out of range: %d", index)
+	}
+	t := f.Lines[index]
+	f.Lines = append(f.Lines[:index:index], f.Lines[index+1:]...)
+	//同じ内容のファイルが複数あるときは、残った同じハッシュの行を指し直す
+	if f.workMap[t.Hash] == t {
+		delete(f.workMap, t.Hash)
+		for _, l := range f.Lines {
+			if l.Hash == t.Hash {
+				f.workMap[t.Hash] = l
+				break
+			}
+		}
+	}
+	return t, nil
+}
+
 // uniquePath は既存のファイルと重ならないパスを返す（name_2.wav, name_3.wav ...）
 func uniquePath(p string) (string, error) {
 	if _, err := os.Stat(p); os.IsNotExist(err) {

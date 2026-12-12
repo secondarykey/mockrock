@@ -10,9 +10,11 @@ interface Props {
   onTranscribeComplete: () => void
   onSelectIndex: (index: number) => void
   onOpenSettings: () => void
+  // 一括文字起こしの実行中かを知らせる（実行中は一覧の行を消せない）
+  onRunningChange: (running: boolean) => void
 }
 
-export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenSettings }: Props) {
+export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenSettings, onRunningChange }: Props) {
   const { t } = useTranslation()
   const [running, setRunning] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -20,6 +22,8 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
   const [startFrom, setStartFrom] = useState(0)
   const [currentFile, setCurrentFile] = useState('')
   const [status, setStatus] = useState('')
+
+  useEffect(() => { onRunningChange(running) }, [running])
 
   useEffect(() => {
     Events.On('transcribe-progress', (event: any) => {

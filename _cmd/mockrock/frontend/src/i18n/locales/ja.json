@@ -33,6 +33,9 @@
     "confirmRename": "変更しますか？",
     "renamed": "変更しました",
     "renameFailed": "変更に失敗しました",
+    "confirmDelete": "ごみ箱へ移しますか？",
+    "deleted": "ごみ箱へ移しました",
+    "deleteFailed": "削除に失敗しました",
     "saved": "保存しました",
     "saveFailed": "保存に失敗しました"
   },
@@ -257,6 +260,7 @@
       "moviePathRequired": "動画のパスを指定してください",
       "modelPathRequired": "モデルのパスを指定してください",
       "alreadyRunning": "既に実行中です",
+      "transcribing": "文字起こしの実行中です",
       "generating": "生成中です",
       "nameRequired": "名前を入力してください",
       "textRequired": "テキストを入力してください",
