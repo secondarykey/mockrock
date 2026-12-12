@@ -110,6 +110,7 @@
     "language": "言語:",
     "movieImport": "動画の取り込み",
     "ffmpeg": "FFmpeg:",
+    "autoFound": "自動（{{path}}）",
     "voice": "音声作成",
     "host": "ホスト:",
     "port": "ポート:",

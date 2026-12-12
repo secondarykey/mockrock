@@ -54,8 +54,7 @@ func NewTranscribeService(fileSvc *FileService, settings *Settings) *TranscribeS
 		fileSvc:  fileSvc,
 		settings: settings,
 		config: TranscribeConfig{
-			Whisper: "whisper-cli",
-			Lang:    "ja",
+			Lang: "ja",
 		},
 	}
 	if cache, err := os.UserCacheDir(); err == nil {
@@ -66,6 +65,10 @@ func NewTranscribeService(fileSvc *FileService, settings *Settings) *TranscribeS
 	// 壊れていても既定値で動けるので、ログに残すだけにする
 	if err := settings.Load("transcribe", &s.config); err != nil {
 		log.Print(err)
+	}
+	// 以前の既定値（PATH から探す名前）は、空（自動）と同じ扱いにする
+	if s.config.Whisper == defaultWhisper {
+		s.config.Whisper = ""
 	}
 	return s
 }
@@ -81,13 +84,14 @@ func (s *TranscribeService) tools() (tools, []string) {
 		return tools{whisper: s.install.Whisper(), model: s.install.Model(), ffmpeg: s.install.FFmpeg()}, nil
 	}
 	var missing []string
-	if !exeExists(cfg.Whisper) {
+	whisper := resolveExe(cfg.Whisper, defaultWhisper)
+	if whisper == "" {
 		missing = append(missing, MissingWhisper)
 	}
 	if !fileExists(cfg.Model) {
 		missing = append(missing, MissingModel)
 	}
-	return tools{whisper: cfg.Whisper, model: cfg.Model}, missing
+	return tools{whisper: whisper, model: cfg.Model}, missing
 }
 
 // readyTools は文字起こしに使うツールを返す。足りなければ理由のエラー
@@ -110,6 +114,14 @@ func (s *TranscribeService) readyTools() (tools, error) {
 		}
 		return tl, errorT("go.error.modelNotFound")
 	}
+}
+
+// ResolvedWhisper は実際に使う whisper-cli のパス（設定画面の表示用。見つからなければ空）
+func (s *TranscribeService) ResolvedWhisper() string {
+	if s.config.Managed {
+		return s.install.Whisper()
+	}
+	return resolveExe(s.config.Whisper, defaultWhisper)
 }
 
 // GetReadiness は文字起こしを始められるか（できなければフロントは「未準備」を出し、押すと設定画面を開く）

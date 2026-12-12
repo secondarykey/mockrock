@@ -110,6 +110,7 @@
     "language": "Language:",
     "movieImport": "Movie Import",
     "ffmpeg": "FFmpeg:",
+    "autoFound": "Auto ({{path}})",
     "voice": "TTS",
     "host": "Host:",
     "port": "Port:",

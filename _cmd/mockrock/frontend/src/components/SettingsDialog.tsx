@@ -61,6 +61,16 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
     k === 'movieImport' ? missing(k, 'ffmpeg') : readiness[k]?.ready === false
   const cls = (on: boolean) => on ? 'missing' : undefined
 
+  // 空欄（自動）のときに実際に使う実行ファイルのパス。足りないものが変わるたび（設定の変更・ウィンドウに戻ったとき）に読み直す
+  const [resolved, setResolved] = useState({ whisper: '', ffmpeg: '', uv: '' })
+  useEffect(() => {
+    Promise.all([TranscribeService.ResolvedWhisper(), SplitService.ResolvedFFmpeg(), VoiceService.ResolvedUV()])
+      .then(([whisper, ffmpeg, uv]) => setResolved({ whisper, ffmpeg, uv }))
+      .catch(console.error)
+  }, [readiness.transcribe, readiness.movieImport, readiness.voice])
+  // 空欄の薄い字: 見つかればそのパス、無ければ「自動」だけ
+  const autoText = (path: string) => path ? t('settings.autoFound', { path }) : t('common.auto')
+
   useEffect(() => {
     UIService.GetLanguage().then(info => setLanguage(info.setting))
     UIService.GetTheme().then(setTheme)
@@ -213,7 +223,8 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
               <label>{t('settings.whisper')}</label>
               <div className="input-with-btn">
                 <input value={tc.whisper} onChange={e => patchTc({ whisper: e.target.value })}
-                  className={cls(missing('transcribe', 'whisper'))} />
+                  className={cls(missing('transcribe', 'whisper'))}
+                  placeholder={autoText(resolved.whisper)} title={tc.whisper ? undefined : resolved.whisper} />
                 <button onClick={() => pick(TranscribeService.SelectWhisperBinary, p => patchTc({ whisper: p }))}>...</button>
               </div>
             </div>
@@ -244,7 +255,8 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
               ) : (
                 <div className="input-with-btn">
                   <input value={split.ffmpeg} onChange={e => setFfmpeg(e.target.value)}
-                    className={cls(missing('movieImport', 'ffmpeg'))} />
+                    className={cls(missing('movieImport', 'ffmpeg'))}
+                    placeholder={autoText(resolved.ffmpeg)} title={split.ffmpeg ? undefined : resolved.ffmpeg} />
                   <button onClick={() => pick(SplitService.SelectFFmpegBinary, setFfmpeg)}>...</button>
                 </div>
               )}
@@ -297,7 +309,7 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
                 <div className="input-with-btn">
                   <input value={voice.uv} onChange={e => patchVoice({ uv: e.target.value })}
                     className={cls(missing('voice', 'uv'))}
-                    placeholder={t('common.auto')} disabled={locked} />
+                    placeholder={autoText(resolved.uv)} title={voice.uv ? undefined : resolved.uv} disabled={locked} />
                   <button onClick={() => pick(VoiceService.SelectUVBinary, p => patchVoice({ uv: p }))}
                     disabled={locked}>...</button>
                 </div>

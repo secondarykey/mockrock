@@ -216,6 +216,15 @@ func (s *VoiceService) detectGPU() string {
 	return s.gpu
 }
 
+// ResolvedUV は自分で用意したものを使うときの uv のパス（設定画面の表示用。見つからなければ空）
+func (s *VoiceService) ResolvedUV() string {
+	p, err := tts.ResolveUV(s.GetConfig().UV)
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
 // GetReadiness はサーバを起動できるか（できなければフロントは「未準備」を出し、Start で設定画面を開く）。
 // 自分で用意したものなら、ディレクトリに Irodori-TTS があるか・uv が見つかるかまで確かめる
 func (s *VoiceService) GetReadiness() Readiness {

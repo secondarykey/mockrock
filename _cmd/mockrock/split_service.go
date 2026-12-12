@@ -48,7 +48,6 @@ func NewSplitService(transcribeSvc *TranscribeService, settings *Settings) *Spli
 		transcribeSvc: transcribeSvc,
 		settings:      settings,
 		config: SplitConfig{
-			FFmpeg:      "ffmpeg",
 			Pad:         0.1,
 			MinDuration: 0.2,
 		},
@@ -56,6 +55,10 @@ func NewSplitService(transcribeSvc *TranscribeService, settings *Settings) *Spli
 	// 壊れていても既定値で動けるので、ログに残すだけにする
 	if err := settings.Load("split", &s.config); err != nil {
 		log.Print(err)
+	}
+	// 以前の既定値（PATH から探す名前）は、空（自動）と同じ扱いにする
+	if s.config.FFmpeg == defaultFFmpeg {
+		s.config.FFmpeg = ""
 	}
 	return s
 }
@@ -72,19 +75,28 @@ func (s *SplitService) SetConfig(cfg SplitConfig) error {
 	return s.settings.Save("split", cfg)
 }
 
-// ffmpeg は使う ffmpeg（Mockrock が用意したもの、自分で用意したものなら設定の ffmpeg）
+// ffmpeg は使う ffmpeg のパス（Mockrock が用意したもの、自分で用意したものなら設定の ffmpeg、
+// 設定が空なら PATH の ffmpeg）。見つからなければ空
 func (s *SplitService) ffmpeg(tl tools) string {
 	if tl.ffmpeg != "" {
 		return tl.ffmpeg
 	}
-	return s.GetConfig().FFmpeg
+	return resolveExe(s.GetConfig().FFmpeg, defaultFFmpeg)
+}
+
+// ResolvedFFmpeg は実際に使う ffmpeg のパス（設定画面の表示用。見つからなければ空）
+func (s *SplitService) ResolvedFFmpeg() string {
+	if s.transcribeSvc.GetConfig().Managed {
+		return s.transcribeSvc.install.FFmpeg()
+	}
+	return resolveExe(s.GetConfig().FFmpeg, defaultFFmpeg)
 }
 
 // GetReadiness は動画の取り込みを始められるか（文字起こしのツールに加えて ffmpeg が要る）
 func (s *SplitService) GetReadiness() Readiness {
 	tl, missing := s.transcribeSvc.tools()
 	// Mockrock が用意するなら ffmpeg も準備に含まれる
-	if !s.transcribeSvc.GetConfig().Managed && !exeExists(s.ffmpeg(tl)) {
+	if !s.transcribeSvc.GetConfig().Managed && s.ffmpeg(tl) == "" {
 		missing = append(missing, MissingFFmpeg)
 	}
 	return newReadiness(missing...)
@@ -161,7 +173,7 @@ func (s *SplitService) SplitMovie(moviePath, outDir string, force bool) error {
 
 	scfg := s.GetConfig()
 	ffmpeg := s.ffmpeg(tl)
-	if !exeExists(ffmpeg) {
+	if ffmpeg == "" {
 		return errorT("go.error.ffmpegNotFound")
 	}
 

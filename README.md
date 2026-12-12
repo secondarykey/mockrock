@@ -171,6 +171,7 @@ wails3 task local:build-info                      # ビルド情報の反映だ�
 1. **whisper.cpp CLI バイナリ**
    - https://github.com/ggml-org/whisper.cpp/releases から Windows 用をダウンロード
    - `whisper-cli.exe` と `whisper.dll` を同じフォルダに配置
+   - 欄を空にしておくと PATH の `whisper-cli` を使う（欄には見つかったパスが薄い字で出る）
 
 2. **GGML モデルファイル**
    - https://huggingface.co/ggerganov/whisper.cpp/tree/main からダウンロード
@@ -185,7 +186,7 @@ wails3 task local:build-info                      # ビルド情報の反映だ�
 
 3. **ffmpeg**（動画の切り出しにのみ必要）
    - https://ffmpeg.org/download.html
-   - PATH が通っていれば `ffmpeg` のままで動きます
+   - 欄を空にしておくと PATH の `ffmpeg` を使う（欄には見つかったパスが薄い字で出る）
 
 ### 設定ファイル
 
@@ -300,7 +301,7 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
   - **自分で用意したものを使う** — Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはサーバ画面に表示される。起動の設定（Host / Port / ディレクトリ / uv / Extra）はサーバが止まっている間だけ変えられる
   - 準備が済んでいない（自分で用意したものなら、ディレクトリに Irodori-TTS が無い・uv が見つからない）ときは **Start** の横に「未準備」と出て、押すと設定の音声作成タブが開く
   - Mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
-  - uv は未指定なら PATH と winget・インストーラの既定の場所から探す
+  - uv は未指定なら PATH と winget・インストーラの既定の場所から探す（欄には見つかったパスが薄い字で出る）
   - 設定は設定ファイルの `voice` に保存される
 - **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrock\voices`、⚙ の TTS Server の Output で変更）
 

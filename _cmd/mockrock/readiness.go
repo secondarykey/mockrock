@@ -2,6 +2,7 @@ package main
 
 import (
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/secondarykey/mockrock/fetch"
@@ -32,15 +33,28 @@ func newReadiness(missing ...string) Readiness {
 	return Readiness{Ready: len(missing) == 0, Missing: missing}
 }
 
-// exeExists は実行ファイルがあるか（パスでも、PATH から探す名前でもよい）
-func exeExists(p string) bool {
+// resolveExe は実行ファイルを探して絶対パスを返す（見つからなければ空）。
+// 指定が空なら既定の名前（whisper-cli / ffmpeg）を PATH から探す。指定は パスでも PATH から探す名前でもよい
+func resolveExe(p, def string) string {
 	p = strings.TrimSpace(p)
 	if p == "" {
-		return false
+		p = def
 	}
-	_, err := exec.LookPath(p)
-	return err == nil
+	r, err := exec.LookPath(p)
+	if err != nil {
+		return ""
+	}
+	if abs, err := filepath.Abs(r); err == nil {
+		return abs
+	}
+	return r
 }
+
+// 自分で用意したツールの指定が空のときに PATH から探す名前
+const (
+	defaultWhisper = "whisper-cli"
+	defaultFFmpeg  = "ffmpeg"
+)
 
 // fileExists はファイルがあるか
 func fileExists(p string) bool {
