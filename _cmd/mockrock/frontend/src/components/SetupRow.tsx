@@ -11,6 +11,8 @@ interface Props {
   // canStart は準備を始められるか（環境が対応していない・ほかの処理の実行中なら false）
   canStart: boolean
   title?: string
+  // missing はこの準備が済んでいないために機能を始められないか（状態を目立たせる）
+  missing?: boolean
   progress: SetupProgress | null
   error: string
   onStart: () => void
@@ -20,12 +22,12 @@ interface Props {
 const mb = (b: number) => (b / 2 ** 20).toFixed(1) + ' MB'
 
 // Mockrock が用意する環境の状態と準備（設定画面の Irodori-TTS・文字起こしのツールで共通）
-export default function SetupRow({ text, ready, running, installed, canStart, title, progress, error, onStart, onCancel }: Props) {
+export default function SetupRow({ text, ready, running, installed, canStart, title, missing, progress, error, onStart, onCancel }: Props) {
   const { t } = useTranslation()
   return (
     <div className="form-row">
       <div className="setup-row">
-        <span className={`setup-status${ready && !running ? ' ready' : ''}`} title={title}>{text}</span>
+        <span className={`setup-status${ready && !running ? ' ready' : missing && !running ? ' missing' : ''}`} title={title}>{text}</span>
         {running ? (
           <button className="stop-btn" onClick={onCancel}>{t('common.stop')}</button>
         ) : !ready && (

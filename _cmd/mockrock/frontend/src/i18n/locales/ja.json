@@ -283,7 +283,10 @@
       "toolsSettingUp": "文字起こしのツールを準備しています",
       "toolsNotReady": "文字起こしのツールが準備されていません",
       "setupUnsupported": "この環境では準備できません",
-      "toolsBusy": "文字起こし・動画の取り込みの実行中です"
+      "toolsBusy": "文字起こし・動画の取り込みの実行中です",
+      "whisperNotFound": "whisper-cli が見つかりません",
+      "modelNotFound": "モデルのファイルが見つかりません",
+      "ffmpegNotFound": "ffmpeg が見つかりません"
     }
   },
   "setup": {

@@ -283,7 +283,10 @@
       "toolsSettingUp": "The transcription tools are being set up",
       "toolsNotReady": "The transcription tools are not set up",
       "setupUnsupported": "Setup is not available on this system",
-      "toolsBusy": "Transcription or movie import is running"
+      "toolsBusy": "Transcription or movie import is running",
+      "whisperNotFound": "whisper-cli was not found",
+      "modelNotFound": "The model file was not found",
+      "ffmpegNotFound": "ffmpeg was not found"
     }
   },
   "setup": {

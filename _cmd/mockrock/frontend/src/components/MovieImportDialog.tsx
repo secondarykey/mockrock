@@ -3,7 +3,8 @@ import { Events } from '@wailsio/runtime'
 import { useTranslation } from 'react-i18next'
 import * as SplitService from '@bindings/splitservice.js'
 import Modal from './Modal'
-import { toolsReady } from './SettingsDialog'
+import { useReadiness, getReadiness } from './useReadiness'
+import NotReady from './NotReady'
 
 interface Props {
   // onImported は切り出しが終わったとき。出力先を Open Directory と同じように開く
@@ -23,6 +24,7 @@ type Status = { key: 'stopped' | 'stopping' } | { error: string } | null
 // 動画から台詞ごとの WAV と list.tsv を作り、そのディレクトリを開く（Open Directory の取り込み版）
 export default function MovieImportDialog({ onImported, onOpenSettings, onClose }: Props) {
   const { t } = useTranslation()
+  const readiness = useReadiness('movieImport')
   const [pad, setPad] = useState(0.1)
   const [minDuration, setMinDuration] = useState(0.2)
   const [dedup, setDedup] = useState(false)
@@ -94,7 +96,7 @@ export default function MovieImportDialog({ onImported, onOpenSettings, onClose 
   // 設定が済んでいなければ、先に設定を開く
   const handleImport = async () => {
     try {
-      if (!(await toolsReady())) {
+      if (!(await getReadiness('movieImport')).ready) {
         onOpenSettings()
         return
       }
@@ -150,6 +152,7 @@ export default function MovieImportDialog({ onImported, onOpenSettings, onClose 
           <button className="stop-btn" onClick={handleStop}>{t('common.stop')}</button>
         ) : (
           <>
+            <NotReady show={readiness?.ready === false} />
             <button onClick={onClose}>{t('common.cancel')}</button>
             <button className="primary" onClick={handleImport} disabled={!movie}>{t('movieImport.import')}</button>
           </>

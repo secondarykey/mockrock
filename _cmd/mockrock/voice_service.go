@@ -216,6 +216,26 @@ func (s *VoiceService) detectGPU() string {
 	return s.gpu
 }
 
+// GetReadiness はサーバを起動できるか（できなければフロントは「未準備」を出し、Start で設定画面を開く）。
+// 自分で用意したものなら、ディレクトリに Irodori-TTS があるか・uv が見つかるかまで確かめる
+func (s *VoiceService) GetReadiness() Readiness {
+	cfg := s.GetConfig()
+	if cfg.Managed {
+		if s.server.State() == tts.StateSettingUp || !s.install.Ready() {
+			return newReadiness(MissingSetup)
+		}
+		return newReadiness()
+	}
+	var missing []string
+	if !fileExists(filepath.Join(cfg.ServerDir, tts.ServerScript)) {
+		missing = append(missing, MissingServerDir)
+	}
+	if _, err := tts.ResolveUV(cfg.UV); err != nil {
+		missing = append(missing, MissingUV)
+	}
+	return newReadiness(missing...)
+}
+
 // GetSetupStatus は Mockrock が用意する環境の状態を返す
 func (s *VoiceService) GetSetupStatus() SetupStatus {
 	st := SetupStatus{

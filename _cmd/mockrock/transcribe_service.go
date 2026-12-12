@@ -70,28 +70,52 @@ func NewTranscribeService(fileSvc *FileService, settings *Settings) *TranscribeS
 	return s
 }
 
-// tools は実際に使うツールを返す。準備が済んでいなければ（モデルが無ければ）エラー
-func (s *TranscribeService) tools() (tools, error) {
-	if s.settingUp.Load() {
-		return tools{}, errorT("go.error.toolsSettingUp")
-	}
+// tools は実際に使うツールと、足りないもの（Missing*）を返す。
+// 自分で用意したものなら、指定したファイルが実際にあるかまで確かめる
+func (s *TranscribeService) tools() (tools, []string) {
 	cfg := s.config
 	if cfg.Managed {
-		if !s.install.Ready() {
-			return tools{}, errorT("go.error.toolsNotReady")
+		if s.settingUp.Load() || !s.install.Ready() {
+			return tools{}, []string{MissingSetup}
 		}
 		return tools{whisper: s.install.Whisper(), model: s.install.Model(), ffmpeg: s.install.FFmpeg()}, nil
 	}
-	if cfg.Model == "" {
-		return tools{}, errorT("go.error.modelPathRequired")
+	var missing []string
+	if !exeExists(cfg.Whisper) {
+		missing = append(missing, MissingWhisper)
 	}
-	return tools{whisper: cfg.Whisper, model: cfg.Model}, nil
+	if !fileExists(cfg.Model) {
+		missing = append(missing, MissingModel)
+	}
+	return tools{whisper: cfg.Whisper, model: cfg.Model}, missing
 }
 
-// ToolsReady は文字起こし・動画の取り込みを始められるか（できなければフロントは設定画面を開く）
-func (s *TranscribeService) ToolsReady() bool {
-	_, err := s.tools()
-	return err == nil
+// readyTools は文字起こしに使うツールを返す。足りなければ理由のエラー
+func (s *TranscribeService) readyTools() (tools, error) {
+	tl, missing := s.tools()
+	if len(missing) == 0 {
+		return tl, nil
+	}
+	switch missing[0] {
+	case MissingSetup:
+		if s.settingUp.Load() {
+			return tl, errorT("go.error.toolsSettingUp")
+		}
+		return tl, errorT("go.error.toolsNotReady")
+	case MissingWhisper:
+		return tl, errorT("go.error.whisperNotFound")
+	default:
+		if s.config.Model == "" {
+			return tl, errorT("go.error.modelPathRequired")
+		}
+		return tl, errorT("go.error.modelNotFound")
+	}
+}
+
+// GetReadiness は文字起こしを始められるか（できなければフロントは「未準備」を出し、押すと設定画面を開く）
+func (s *TranscribeService) GetReadiness() Readiness {
+	_, missing := s.tools()
+	return newReadiness(missing...)
 }
 
 // ToolsStatus は Mockrock が用意するツールの状態（設定画面の表示用）
@@ -140,6 +164,7 @@ func (s *TranscribeService) SetupTools() error {
 
 	app := application.Get()
 	app.Event.Emit("tools-setup-state", map[string]any{"running": true})
+	emitReadiness()
 	go func() {
 		defer cancel()
 		cuda := s.detectGPU != nil && s.detectGPU() != ""
@@ -157,6 +182,7 @@ func (s *TranscribeService) SetupTools() error {
 			state["error"] = err.Error()
 		}
 		app.Event.Emit("tools-setup-state", state)
+		emitReadiness()
 	}()
 	return nil
 }
@@ -182,6 +208,7 @@ func (s *TranscribeService) SetConfig(cfg TranscribeConfig) error {
 		return nil
 	}
 	s.config = cfg
+	emitReadiness()
 	return s.settings.Save("transcribe", cfg)
 }
 
@@ -190,7 +217,7 @@ func (s *TranscribeService) GetConfig() TranscribeConfig {
 }
 
 func (s *TranscribeService) TranscribeOne(index int) (string, error) {
-	tl, err := s.tools()
+	tl, err := s.readyTools()
 	if err != nil {
 		return "", err
 	}
@@ -220,7 +247,7 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 }
 
 func (s *TranscribeService) TranscribeFrom(startIndex int) error {
-	tl, err := s.tools()
+	tl, err := s.readyTools()
 	if err != nil {
 		return err
 	}

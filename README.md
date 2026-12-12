@@ -152,7 +152,7 @@ wails3 task local:build-info                      # ビルド情報の反映だ�
 
 ### 外部ツール
 
-文字起こし（whisper.cpp とモデル）と Movie Import（ffmpeg）に使うツールは、ツールバーの ⚙ から開く **Settings** の「文字起こし」で「Mockrock で用意する」か「自分で用意したものを使う」かを選びます。初めて使うときは前者が既定で、以前から設定していれば後者のままです。準備が済んでいない（またはパスが未設定の）まま Transcribe / Movie Import の Import を押すと Settings が開きます。
+文字起こし（whisper.cpp とモデル）と Movie Import（ffmpeg）に使うツールは、ツールバーの ⚙ から開く **Settings** の「文字起こし」で「Mockrock で用意する」か「自分で用意したものを使う」かを選びます。初めて使うときは前者が既定で、以前から設定していれば後者のままです。準備が済んでいない（自分で用意したものなら、指定した whisper-cli・モデル・ffmpeg が見つからない）ときは、文字起こしのボタンと Movie Import の Import の横に「未準備」と出て、押すと Settings が開きます。Settings では足りないもののあるタブに印が付き、足りない欄が強調されます。
 
 #### Mockrock で用意する
 
@@ -298,6 +298,7 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
     - Mockrock の更新で取得する版が変わると「更新があります」と出て、**更新** で入れ替わる
     - 消すときは `%LOCALAPPDATA%\mockrock\tts` を消す（ほかの場所には書かない）
   - **自分で用意したものを使う** — Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはサーバ画面に表示される。起動の設定（Host / Port / ディレクトリ / uv / Extra）はサーバが止まっている間だけ変えられる
+  - 準備が済んでいない（自分で用意したものなら、ディレクトリに Irodori-TTS が無い・uv が見つからない）ときは **Start** の横に「未準備」と出て、押すと設定の音声作成タブが開く
   - Mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
   - uv は未指定なら PATH と winget・インストーラの既定の場所から探す
   - 設定は設定ファイルの `voice` に保存される

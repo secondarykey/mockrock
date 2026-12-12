@@ -10,7 +10,8 @@ import Waveform from './Waveform'
 import EmojiPalette from './EmojiPalette'
 import ServerDialog from './ServerDialog'
 import { useServer } from './useServer'
-import { useSetup } from './useSetup'
+import { useReadiness } from './useReadiness'
+import NotReady from './NotReady'
 import ServerState from './ServerState'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
@@ -85,9 +86,9 @@ export default function VoiceView({ active, listDir, onOpenSettings }: { active:
     autoRelease: false, autoReleaseMinutes: 0 })
   const [loaded, setLoaded] = useState(false)
   const server = useServer(config.host, config.port, loaded)
-  const { status: setup } = useSetup()
-  // 起動に要るもの: Mockrock が用意する方式なら準備済み、自分で用意する方式なら Irodori-TTS のディレクトリ
-  const canStart = config.managed ? !!setup?.ready : !!config.serverDir
+  // 起動に要るもの: Mockrock が用意する方式なら準備済み、自分で用意する方式なら Irodori-TTS と uv が見つかること
+  const readiness = useReadiness('voice')
+  const canStart = !!readiness?.ready
 
   const [persons, setPersons] = useState<Person[]>([])
   const [personId, setPersonId] = useState('')
@@ -350,9 +351,10 @@ export default function VoiceView({ active, listDir, onOpenSettings }: { active:
             </button>
           )}
           {/* 起動・停止は他の操作から離して右端に置く */}
-          {server.state === 'stopped' && (
+          {server.state === 'stopped' && (<>
+            <NotReady show={readiness?.ready === false} />
             <button className="voice-server-toggle primary" onClick={canStart ? server.start : onOpenSettings}>{t('common.start')}</button>
-          )}
+          </>)}
           {(server.state === 'running' || serverBusy) && (
             <button className="voice-server-toggle stop-btn" onClick={server.stop} disabled={server.state === 'stopping'}>{t('common.stop')}</button>
           )}

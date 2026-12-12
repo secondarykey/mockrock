@@ -68,7 +68,26 @@ func (s *SplitService) SetConfig(cfg SplitConfig) error {
 		return nil
 	}
 	s.config = cfg
+	emitReadiness()
 	return s.settings.Save("split", cfg)
+}
+
+// ffmpeg は使う ffmpeg（Mockrock が用意したもの、自分で用意したものなら設定の ffmpeg）
+func (s *SplitService) ffmpeg(tl tools) string {
+	if tl.ffmpeg != "" {
+		return tl.ffmpeg
+	}
+	return s.GetConfig().FFmpeg
+}
+
+// GetReadiness は動画の取り込みを始められるか（文字起こしのツールに加えて ffmpeg が要る）
+func (s *SplitService) GetReadiness() Readiness {
+	tl, missing := s.transcribeSvc.tools()
+	// Mockrock が用意するなら ffmpeg も準備に含まれる
+	if !s.transcribeSvc.GetConfig().Managed && !exeExists(s.ffmpeg(tl)) {
+		missing = append(missing, MissingFFmpeg)
+	}
+	return newReadiness(missing...)
 }
 
 func (s *SplitService) GetConfig() SplitConfig {
@@ -130,7 +149,7 @@ func (s *SplitService) SplitMovie(moviePath, outDir string, force bool) error {
 		return errorT("go.error.alreadyRunning")
 	}
 
-	tl, err := s.transcribeSvc.tools()
+	tl, err := s.transcribeSvc.readyTools()
 	if err != nil {
 		return err
 	}
@@ -141,10 +160,9 @@ func (s *SplitService) SplitMovie(moviePath, outDir string, force bool) error {
 	}
 
 	scfg := s.GetConfig()
-	// Mockrock が用意した ffmpeg（自分で用意したものなら設定の ffmpeg）
-	ffmpeg := scfg.FFmpeg
-	if tl.ffmpeg != "" {
-		ffmpeg = tl.ffmpeg
+	ffmpeg := s.ffmpeg(tl)
+	if !exeExists(ffmpeg) {
+		return errorT("go.error.ffmpegNotFound")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

@@ -36,7 +36,7 @@ VoiceView.tsx
  │    ├─ .voice-status: プログレスバー・負荷の注意（最大 3 行）・エラー。表示の有無で Generate が動かないよう常に固定の高さ
  │    └─ サーバ状態のバッジ（ServerState。サーバ画面の見出しと同じ部品）、コンソールのアイコン（ServerDialog）、Clear cache（サーバに到達できるときだけ。
  │         モデルを破棄して次の生成で読み直す）、右端に離して Start/Stop。
- │         起動に要るもの（managed なら準備済み、手動なら Directory）が無いとき、Start は設定画面を開く（onOpenSettings）
+ │         起動に要るもの（managed なら準備済み、手動なら Directory に Irodori-TTS があり uv が見つかる。VoiceService.GetReadiness を useReadiness('voice') で読む）が無いとき、Start の横に「未準備」を出し、Start は設定画面の音声作成タブを開く（onOpenSettings）
  ├─ 右 .voice-history: 生成結果カード（波形 + 再生・seed（押すと人物のシードにする。人物のシードと同じなら強調表示で押せない）・生成時間・負荷の注意（GPU memory low / GPU busy / CPU busy）・Add to list・×）
  ├─ PersonDialog: 人物一覧 + 編集（Name / Voice caption / Seed / Reference audio）
  │    └─ RefPicker: 開いている一覧から参照音声を選ぶ（検索・★絞り込み・試聴）

@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { Events } from '@wailsio/runtime'
 import { useTranslation } from 'react-i18next'
 import * as TranscribeService from '@bindings/transcribeservice.js'
-import { toolsReady } from './SettingsDialog'
+import { useReadiness, getReadiness } from './useReadiness'
+import NotReady from './NotReady'
 
 interface Props {
   fileCount: number
@@ -16,6 +17,7 @@ interface Props {
 
 export default function TranscribePanel({ fileCount, selectedIndex, onTranscribeComplete, onSelectIndex, onOpenSettings, onRunningChange }: Props) {
   const { t } = useTranslation()
+  const readiness = useReadiness('transcribe')
   const [running, setRunning] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [total, setTotal] = useState(0)
@@ -53,7 +55,7 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
 
   // 設定が済んでいなければ、先に設定を開く
   const handleTranscribe = async () => {
-    if (!(await toolsReady())) {
+    if (!(await getReadiness('transcribe')).ready) {
       onOpenSettings()
       return
     }
@@ -97,6 +99,7 @@ export default function TranscribePanel({ fileCount, selectedIndex, onTranscribe
             {selectedIndex >= 0 ? t('transcribe.from', { no: selectedIndex + 1 }) : t('transcribe.all')}
           </button>
         )}
+        {!running && <NotReady show={readiness?.ready === false} />}
       </div>
 
       {(running || status) && total > 0 && (

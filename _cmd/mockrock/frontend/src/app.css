@@ -633,6 +633,36 @@ audio {
   border-bottom-color: var(--accent-strong);
 }
 
+/* 準備が済んでいない機能のタブ・欄・状態（--warn で目立たせる） */
+.settings-tabs .tab-attention {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.form-row input.missing {
+  border-color: var(--warn);
+}
+
+.setup-status.missing {
+  color: var(--warn);
+}
+
+/* 機能のそばの「未準備」 */
+.not-ready {
+  align-self: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
 .form-row {
   margin-bottom: 8px;
 }
@@ -684,11 +714,13 @@ audio {
 }
 
 .transcribe-actions {
+  display: flex;
+  gap: 6px;
   margin-top: 12px;
 }
 
 .transcribe-actions button {
-  width: 100%;
+  flex: 1;
   padding: 8px;
   background: var(--accent);
   color: var(--on-accent);
@@ -1247,6 +1279,15 @@ audio {
 
 .voice-server-toggle {
   margin-left: auto;
+}
+
+/* 「未準備」は Start の隣に寄せる */
+.action-bar .not-ready {
+  margin-left: auto;
+}
+
+.action-bar .not-ready + .voice-server-toggle {
+  margin-left: 0;
 }
 
 /* サーバ画面（ServerDialog）の Start / Stop と同じ見た目。入れ替わっても幅が変わらないよう揃える */

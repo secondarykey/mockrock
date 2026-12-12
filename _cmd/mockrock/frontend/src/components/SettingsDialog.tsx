@@ -9,6 +9,7 @@ import Modal from './Modal'
 import { VoiceConfig, errorText } from './voice'
 import { useSetup, useToolsSetup } from './useSetup'
 import SetupRow from './SetupRow'
+import { useReadiness, Readiness } from './useReadiness'
 import i18n, { languages } from '../i18n'
 import { themes, applyTheme } from '../theme'
 
@@ -17,11 +18,6 @@ interface TranscribeConfig {
   whisper: string
   model: string
   lang: string
-}
-
-// 文字起こし・動画の取り込みを始められるか（ツールの準備・モデルの指定が済んでいるか）
-export async function toolsReady(): Promise<boolean> {
-  return TranscribeService.ToolsReady()
 }
 
 // 設定画面のタブ（ツールごと）
@@ -52,6 +48,18 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
   const [serverError, setServerError] = useState('')
   const { status: setup, progress } = useSetup()
   const tools = useToolsSetup()
+  // 機能ごとの足りないもの（タブの印と、欄の強調に使う）
+  const readiness: Record<SettingsTab, Readiness | null> = {
+    general: null,
+    transcribe: useReadiness('transcribe'),
+    movieImport: useReadiness('movieImport'),
+    voice: useReadiness('voice'),
+  }
+  const missing = (tab: SettingsTab, name: string) => !!readiness[tab]?.missing.includes(name)
+  // 動画の取り込みのタブで直せるのは ffmpeg だけ（whisper は文字起こしのタブ）
+  const tabNeedsAttention = (k: SettingsTab) =>
+    k === 'movieImport' ? missing(k, 'ffmpeg') : readiness[k]?.ready === false
+  const cls = (on: boolean) => on ? 'missing' : undefined
 
   useEffect(() => {
     UIService.GetLanguage().then(info => setLanguage(info.setting))
@@ -157,7 +165,10 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
         <>
         <div className="settings-tabs">
           {TABS.map(k => (
-            <button key={k} className={tab === k ? 'active' : ''} onClick={() => onTabChange(k)}>{t(`settings.${k}`)}</button>
+            <button key={k} className={tab === k ? 'active' : ''} onClick={() => onTabChange(k)}>
+              {t(`settings.${k}`)}
+              {tabNeedsAttention(k) && <span className="tab-attention" title={t('setup.notReady')} />}
+            </button>
           ))}
         </div>
         <div className="settings-dialog-body">
@@ -194,13 +205,15 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
             {tc.managed ? (tools.status && (
               <SetupRow text={toolsText()} ready={tools.status.ready} running={tools.status.running}
                 installed={tools.status.installed} canStart={tools.status.supported} title={tools.status.dir}
+                missing={missing('transcribe', 'setup')}
                 progress={tools.progress} error={tools.error}
                 onStart={startToolsSetup} onCancel={() => TranscribeService.CancelToolsSetup()} />
             )) : (<>
             <div className="form-row">
               <label>{t('settings.whisper')}</label>
               <div className="input-with-btn">
-                <input value={tc.whisper} onChange={e => patchTc({ whisper: e.target.value })} />
+                <input value={tc.whisper} onChange={e => patchTc({ whisper: e.target.value })}
+                  className={cls(missing('transcribe', 'whisper'))} />
                 <button onClick={() => pick(TranscribeService.SelectWhisperBinary, p => patchTc({ whisper: p }))}>...</button>
               </div>
             </div>
@@ -209,6 +222,7 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
               <label>{t('settings.model')}</label>
               <div className="input-with-btn">
                 <input value={tc.model} onChange={e => patchTc({ model: e.target.value })}
+                  className={cls(missing('transcribe', 'model'))}
                   placeholder={t('settings.modelPlaceholder')} autoFocus={!tc.model} />
                 <button onClick={() => pick(TranscribeService.SelectModelFile, p => patchTc({ model: p }))}>...</button>
               </div>
@@ -229,7 +243,8 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
                 <input value={tools.status?.ffmpeg ?? ''} disabled title={t('settings.managed')} />
               ) : (
                 <div className="input-with-btn">
-                  <input value={split.ffmpeg} onChange={e => setFfmpeg(e.target.value)} />
+                  <input value={split.ffmpeg} onChange={e => setFfmpeg(e.target.value)}
+                    className={cls(missing('movieImport', 'ffmpeg'))} />
                   <button onClick={() => pick(SplitService.SelectFFmpegBinary, setFfmpeg)}>...</button>
                 </div>
               )}
@@ -261,6 +276,7 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
             {voice.managed ? (setup && (
               <SetupRow text={setupText()} ready={setup.ready} running={settingUp} installed={setup.installed}
                 canStart={!locked && setup.supported && !!setup.gpu}
+                missing={missing('voice', 'setup')}
                 title={setup.gpu ? `${setup.gpu}\n${setup.dir}` : setup.dir}
                 progress={progress} error={serverError}
                 onStart={startSetup} onCancel={() => VoiceService.CancelSetup()} />
@@ -268,7 +284,8 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
             <div className="form-row">
               <label>{t('settings.irodoriDir')}</label>
               <div className="input-with-btn">
-                <input value={voice.serverDir} onChange={e => patchVoice({ serverDir: e.target.value })} disabled={locked} />
+                <input value={voice.serverDir} onChange={e => patchVoice({ serverDir: e.target.value })} disabled={locked}
+                  className={cls(missing('voice', 'serverDir'))} />
                 <button onClick={() => pick(VoiceService.SelectServerDirectory, p => patchVoice({ serverDir: p }))}
                   disabled={locked}>...</button>
               </div>
@@ -279,6 +296,7 @@ export default function SettingsDialog({ tab, onTabChange, onClose }: Props) {
                 <label>{t('settings.uv')}</label>
                 <div className="input-with-btn">
                   <input value={voice.uv} onChange={e => patchVoice({ uv: e.target.value })}
+                    className={cls(missing('voice', 'uv'))}
                     placeholder={t('common.auto')} disabled={locked} />
                   <button onClick={() => pick(VoiceService.SelectUVBinary, p => patchVoice({ uv: p }))}
                     disabled={locked}>...</button>

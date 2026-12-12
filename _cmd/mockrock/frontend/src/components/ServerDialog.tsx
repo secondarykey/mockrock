@@ -4,10 +4,11 @@ import * as VoiceService from '@bindings/voiceservice.js'
 import Modal from './Modal'
 import { ServerHandle } from './useServer'
 import ServerState from './ServerState'
+import NotReady from './NotReady'
 
 interface Props {
   server: ServerHandle
-  // canStart は起動に要る設定（Irodori-TTS のディレクトリ）があるか
+  // canStart は起動に要るもの（準備・Irodori-TTS のディレクトリ・uv）が揃っているか
   canStart: boolean
   // managed なら Mockrock が用意した環境なので、同期（uv sync）は準備に任せて出さない
   managed: boolean
@@ -87,6 +88,7 @@ export default function ServerDialog({ server, canStart, managed, onClose }: Pro
               disabled={!canStart || state === 'external'}>{t('common.start')}</button>
           )}
           {!managed && <button onClick={server.sync} disabled={locked || !canStart}>{t('server.sync')}</button>}
+          <NotReady show={!busy && !canStart} />
           {server.error && <span className="server-error">{server.error}</span>}
         </div>
 
