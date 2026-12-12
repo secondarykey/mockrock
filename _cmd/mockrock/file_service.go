@@ -47,6 +47,9 @@ type FileService struct {
 
 	// onRenamed は Rename Files の結果（旧パス → 新パス）を受け取る（人物の参照音声の追随用）
 	onRenamed func(map[string]string)
+	// transcribing は一括文字起こしが動いているか。動いている間は行を消さない
+	// （文字起こしは開始時の一覧の番号で結果を書くので、行がずれると別のファイルに書いてしまう）
+	transcribing func() bool
 }
 
 func NewFileService(port int, secret string, mu *sync.RWMutex, allowed map[string]struct{}) *FileService {
@@ -271,6 +274,41 @@ func (s *FileService) UpdateValue(index int, value string) error {
 	return s.autosave()
 }
 
+// DeleteFile は index のファイルをごみ箱へ移し、一覧から外す。残った一覧を返す
+func (s *FileService) DeleteFile(index int) ([]FileInfo, error) {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.listFile == nil {
+		return nil, errorT("go.error.noDirectory")
+	}
+	if s.transcribing != nil && s.transcribing() {
+		return nil, errorT("go.error.transcribing")
+	}
+	if index < 0 || index >= len(s.listFile.Lines) {
+		return nil, errorT("go.error.indexOutOfRange")
+	}
+
+	path := filepath.Join(s.listFile.Dir(), s.listFile.Lines[index].FileName)
+	//一覧を読んだ後に外で消されたファイルでも、行は外せるようにする
+	if err := moveToTrash(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
+			return nil, err
+		}
+	}
+	if _, err := s.listFile.Remove(index); err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
+	delete(s.allowed, path)
+	s.mu.Unlock()
+
+	if err := s.autosave(); err != nil {
+		return nil, fmt.Errorf("%s: %w", T("go.error.saveList"), err)
+	}
+	return s.toFileInfos(), nil
+}
+
 // Save は今の一覧で list.tsv を書き直す。
 // 見つからないファイルの記録はここで手放す（自動保存では残している）
 func (s *FileService) Save() error {
@@ -402,10 +440,14 @@ func (s *FileService) fileNames() (string, []string) {
 	return s.listFile.Dir(), names
 }
 
-func (s *FileService) setText(index int, text string) {
+// name は index を取ったときのファイル名。その後に一覧が変わって別の行を指していれば書かない
+func (s *FileService) setText(index int, name, text string) {
 	s.dataMu.Lock()
 	defer s.dataMu.Unlock()
 	if s.listFile == nil || index < 0 || index >= len(s.listFile.Lines) {
+		return
+	}
+	if s.listFile.Lines[index].FileName != name {
 		return
 	}
 	s.listFile.Lines[index].Text = text

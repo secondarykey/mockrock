@@ -78,7 +78,7 @@ func (s *TranscribeService) TranscribeOne(index int) (string, error) {
 		return "", err
 	}
 
-	s.fileSvc.setText(index, text)
+	s.fileSvc.setText(index, names[index], text)
 	return text, nil
 }
 
@@ -145,7 +145,7 @@ func (s *TranscribeService) TranscribeFrom(startIndex int) error {
 				continue
 			}
 
-			s.fileSvc.setText(i, text)
+			s.fileSvc.setText(i, name, text)
 			app.Event.Emit("transcribe-progress", map[string]any{
 				"index":  i,
 				"total":  total,

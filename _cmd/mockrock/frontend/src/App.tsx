@@ -258,8 +258,44 @@ function App() {
     setFiles(prev => prev.map(f => f.index === index ? { ...f, favorite } : f))
   }, [])
 
-  // 保存・リネームの結果（list.* のキー）
-  const [saveMessage, setSaveMessage] = useState<'' | 'saved' | 'saveFailed' | 'renamed' | 'renameFailed'>('')
+  // 保存・リネーム・削除の結果（list.* のキー）
+  const [saveMessage, setSaveMessage] = useState<'' | 'saved' | 'saveFailed' | 'renamed' | 'renameFailed' | 'deleted' | 'deleteFailed'>('')
+
+  // 一括文字起こしの実行中は行を消さない（文字起こしは開始時の番号で結果を書くため）
+  const [transcribing, setTranscribing] = useState(false)
+  const [deleteArmed, setDeleteArmed] = useState(false)
+
+  // 選んでいるファイルをごみ箱へ移し、一覧から外す。続けて並び順で次（無ければ前）の行を選ぶ
+  const handleDelete = async () => {
+    if (selectedIndex < 0) return
+    if (!deleteArmed) {
+      setDeleteArmed(true)
+      setTimeout(() => setDeleteArmed(false), 4000)
+      return
+    }
+    setDeleteArmed(false)
+    const target = selectedIndex
+    const pos = sortedIndexes.indexOf(target)
+    const neighbor = pos >= 0 ? (sortedFiles[pos + 1] ?? sortedFiles[pos - 1]) : undefined
+    // 再生中のファイルを手放してから消す
+    setAutoPlayMode(false)
+    playerRef.current?.pause()
+    resetSelection()
+    try {
+      const result = ((await FileService.DeleteFile(target)) ?? []) as FileInfo[]
+      setFiles(result)
+      // 番号は詰まるので、ファイル名で引き直す
+      const next = neighbor && result.find(f => f.fileName === neighbor.fileName)
+      if (next) selectAndLoad(next.index)
+      setSaveMessage('deleted')
+      setTimeout(() => setSaveMessage(''), 2000)
+    } catch (e) {
+      console.error(e)
+      selectAndLoad(target)
+      setSaveMessage('deleteFailed')
+      setTimeout(() => setSaveMessage(''), 3000)
+    }
+  }
 
   // 保存ボタンが意味を持つのは、見つからないファイルがあって自動保存を見送っている間だけ
   const canSave = notice.lostFiles > 0 || unsaved
@@ -414,6 +450,12 @@ function App() {
                 {renameArmed ? t('list.confirmRename') : t('list.renameFiles')}
               </button>
             )}
+            {!continuousMode && (
+              <button onClick={handleDelete} disabled={selectedIndex < 0 || transcribing}
+                className={deleteArmed ? 'danger-armed-btn' : ''}>
+                {deleteArmed ? t('list.confirmDelete') : t('common.delete')}
+              </button>
+            )}
             <span className="toolbar-spacer" />
             {saveMessage && <span className="save-message">{t(`list.${saveMessage}`)}</span>}
             <button onClick={handleSave} disabled={!canSave} className={canSave ? 'primary' : ''}>
@@ -460,6 +502,7 @@ function App() {
               selectedIndex={selectedIndex}
               onSelectIndex={handleTranscribeSelectIndex}
               onOpenSettings={() => setSettingsOpen(true)}
+              onRunningChange={setTranscribing}
               onTranscribeComplete={() => {
                 FileService.GetFiles().then((result: any) => {
                   if (result) setFiles(result)
