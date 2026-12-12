@@ -289,7 +289,7 @@ func (s *FileService) DeleteFile(index int) ([]FileInfo, error) {
 	}
 
 	path := filepath.Join(s.listFile.Dir(), s.listFile.Lines[index].FileName)
-	//既に無いファイル（見つからないファイル）でも一覧から外せるようにする
+	//一覧を読んだ後に外で消されたファイルでも、行は外せるようにする
 	if err := moveToTrash(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
 			return nil, err
