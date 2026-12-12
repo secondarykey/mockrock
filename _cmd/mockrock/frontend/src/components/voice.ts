@@ -21,6 +21,8 @@ export interface VoiceConfig {
   host: string
   port: number
   outDir: string
+  // managed なら Mockrock が用意した Irodori-TTS を使う（false なら serverDir / uv / syncExtra）
+  managed: boolean
   serverDir: string
   uv: string
   syncExtra: string

@@ -21,6 +21,9 @@ type VoiceConfig struct {
 	Host   string `json:"host"`
 	Port   int    `json:"port"`
 	OutDir string `json:"outDir"`
+	// Managed なら Mockrock が用意した環境（%LOCALAPPDATA%\mockrock\tts）でサーバを起動する。
+	// false なら下の ServerDir / UV / SyncExtra（自分で用意した Irodori-TTS）を使う
+	Managed bool `json:"managed"`
 	// ServerDir は Irodori-TTS のディレクトリ（サーバをこのアプリから起動する場合）
 	ServerDir string `json:"serverDir"`
 	// UV は uv の実行ファイル（空なら自動で探す）
@@ -66,6 +69,14 @@ type VoiceService struct {
 	store    *tts.PersonStore
 	server   *tts.Server
 	settings *Settings
+	// install は Mockrock が用意する Irodori-TTS 一式の置き場所
+	install tts.Install
+
+	// setupCancel は準備中なら準備を止める
+	setupCancel context.CancelFunc
+	// gpu は見つかった NVIDIA の GPU 名（gpuOnce で一度だけ調べる）
+	gpu     string
+	gpuOnce sync.Once
 
 	mu     sync.Mutex
 	config VoiceConfig
@@ -90,16 +101,22 @@ func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*Vo
 	store := tts.NewPersonStore(persons, func(list []tts.Person) error {
 		return settings.Save("persons", list)
 	})
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil, err
+	}
 	s := &VoiceService{
 		fileSvc:   fileSvc,
 		store:     store,
 		server:    tts.NewServer(),
 		settings:  settings,
+		install:   tts.Install{Base: filepath.Join(cache, "mockrock", "tts")},
 		generated: map[string]struct{}{},
 		config: VoiceConfig{
 			Host:      tts.DefaultHost,
 			Port:      tts.DefaultPort,
 			OutDir:    filepath.Join(base, "voices"),
+			Managed:   true,
 			SyncExtra: "cu128",
 
 			AutoRelease:        true,
@@ -108,8 +125,10 @@ func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*Vo
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		dir := filepath.Join(home, "Documents", "Irodori-TTS")
+		// 自分で用意した Irodori-TTS が既定の場所にあれば、それを使い続ける
 		if _, err := os.Stat(filepath.Join(dir, tts.ServerScript)); err == nil {
 			s.config.ServerDir = dir
+			s.config.Managed = false
 		}
 	}
 	if err := settings.Load("voice", &s.config); err != nil {
@@ -127,10 +146,17 @@ func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*Vo
 			s.mu.Lock()
 			s.lastGenerate = time.Time{}
 			s.armRelease()
+			// 準備が終わったら取り消し用の context も片付ける
+			if s.setupCancel != nil {
+				s.setupCancel()
+				s.setupCancel = nil
+			}
 			s.mu.Unlock()
 		}
 		st := ServerStatus{State: state}
-		if err != nil {
+		if errors.Is(err, tts.ErrNoGPU) {
+			st.Error = T("go.error.noGPU")
+		} else if err != nil {
 			st.Error = err.Error()
 		}
 		application.Get().Event.Emit("voice-server-state", st)
@@ -140,6 +166,7 @@ func NewVoiceService(fileSvc *FileService, settings *Settings, base string) (*Vo
 
 // ServiceShutdown はアプリ終了時に起動したサーバを止める
 func (s *VoiceService) ServiceShutdown() error {
+	s.CancelSetup()
 	return s.server.Stop()
 }
 
@@ -161,7 +188,78 @@ func (s *VoiceService) SetConfig(cfg VoiceConfig) error {
 
 func (s *VoiceService) serverConfig() tts.ServerConfig {
 	cfg := s.GetConfig()
+	if cfg.Managed {
+		return s.install.Config(cfg.Host, cfg.Port)
+	}
 	return tts.ServerConfig{Dir: cfg.ServerDir, UV: cfg.UV, Extra: cfg.SyncExtra, Host: cfg.Host, Port: cfg.Port}
+}
+
+// SetupStatus は Mockrock が用意する環境の状態（設定画面の表示用）
+type SetupStatus struct {
+	// Supported は準備できる OS か（Windows x64）
+	Supported bool `json:"supported"`
+	// GPU は見つかった NVIDIA の GPU 名（空なら無い。生成は cuda 固定なので準備できない）
+	GPU string `json:"gpu"`
+	// Ready は今の版で準備が済んでいるか。Installed は一度でも準備したか（false なら未準備、true なら更新）
+	Ready     bool   `json:"ready"`
+	Installed bool   `json:"installed"`
+	Version   string `json:"version"`
+	Dir       string `json:"dir"`
+}
+
+func (s *VoiceService) detectGPU() string {
+	s.gpuOnce.Do(func() {
+		if name, ok := tts.DetectGPU(); ok {
+			s.gpu = name
+		}
+	})
+	return s.gpu
+}
+
+// GetSetupStatus は Mockrock が用意する環境の状態を返す
+func (s *VoiceService) GetSetupStatus() SetupStatus {
+	st := SetupStatus{
+		Supported: tts.SetupSupported(),
+		Ready:     s.install.Ready(),
+		Installed: s.install.Installed(),
+		Version:   tts.IrodoriTag,
+		Dir:       s.install.Base,
+	}
+	if st.Supported {
+		st.GPU = s.detectGPU()
+	}
+	return st
+}
+
+// Setup は Mockrock が使う Irodori-TTS 一式（uv・ソース・Python 環境・モデル）を準備する。
+// すぐに戻り、準備の間はサーバの状態が settingup になる。進み具合は voice-setup-progress、
+// 出力はサーバの出力（voice-server-log）に出る。済んだ段階は記録するので、止めても次は続きから行う
+func (s *VoiceService) Setup() error {
+	if s.detectGPU() == "" {
+		return errorT("go.error.noGPU")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	if err := s.server.Setup(ctx, s.install, func(p tts.SetupProgress) {
+		application.Get().Event.Emit("voice-setup-progress", p)
+	}); err != nil {
+		cancel()
+		return err
+	}
+	s.mu.Lock()
+	s.setupCancel = cancel
+	s.mu.Unlock()
+	return nil
+}
+
+// CancelSetup は準備を止める
+func (s *VoiceService) CancelSetup() {
+	s.mu.Lock()
+	cancel := s.setupCancel
+	s.setupCancel = nil
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }
 
 // StartServer は Irodori-TTS のサーバを起動する。
@@ -176,6 +274,10 @@ func (s *VoiceService) SyncServer() error {
 }
 
 func (s *VoiceService) StopServer() error {
+	if s.server.State() == tts.StateSettingUp {
+		s.CancelSetup()
+		return nil
+	}
 	return s.server.Stop()
 }
 
@@ -197,7 +299,7 @@ func (s *VoiceService) GetServerInfo() ServerInfo {
 	cfg := s.GetConfig()
 	info := ServerInfo{
 		URL:   s.serverConfig().URL(),
-		Dir:   cfg.ServerDir,
+		Dir:   s.serverConfig().Dir,
 		Model: fmt.Sprintf("%s (%s, %s)", tts.Model, tts.Device, tts.Precision),
 	}
 	if p, ok := tts.LookupProcess(cfg.Port); ok {

@@ -25,3 +25,6 @@ func (p *process) kill() error {
 }
 
 func (p *process) close() {}
+
+// hideWindow は Windows 以外では何もしない
+func hideWindow(cmd *exec.Cmd) {}

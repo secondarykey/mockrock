@@ -118,7 +118,12 @@
     "autoRelease": "自動解放:",
     "autoReleaseTitle": "ここから起動したサーバを、最後の生成からこの分数がたったら停止します",
     "minutes": "分",
-    "output": "出力先:"
+    "output": "出力先:",
+    "irodoriManaged": "Mockrock で用意する",
+    "irodoriManual": "自分で用意したものを使う",
+    "irodoriDir": "ディレクトリ:",
+    "setup": "準備",
+    "setupUpdate": "更新"
   },
   "voice": {
     "seed": "シード",
@@ -190,7 +195,8 @@
       "starting": "起動中",
       "running": "実行中",
       "stopping": "停止中",
-      "external": "実行中（外部）"
+      "external": "実行中（外部）",
+      "settingup": "準備中"
     }
   },
   "emoji": {
@@ -271,7 +277,25 @@
       "trashFailed": "ごみ箱へ移せませんでした (0x{{code}})",
       "trashAborted": "ごみ箱への移動が中断されました",
       "unknownLanguage": "不明な言語です: {{code}}",
-      "unknownTheme": "不明な配色です: {{theme}}"
+      "unknownTheme": "不明な配色です: {{theme}}",
+      "noGPU": "NVIDIA の GPU が見つかりません"
+    }
+  },
+  "setup": {
+    "notReady": "未準備",
+    "ready": "準備済み（{{version}}）",
+    "outdated": "更新があります",
+    "running": "準備中",
+    "unsupported": "この環境では使えません",
+    "noGpu": "NVIDIA の GPU が見つかりません",
+    "step": {
+      "gpu": "GPU の確認",
+      "git": "Git の取得",
+      "uv": "uv の取得",
+      "irodori": "Irodori-TTS の取得",
+      "sync": "Python 環境の準備",
+      "model": "モデルの取得",
+      "clean": "後片付け"
     }
   }
 }

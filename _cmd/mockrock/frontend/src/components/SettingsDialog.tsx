@@ -6,7 +6,8 @@ import * as SplitService from '@bindings/splitservice.js'
 import * as VoiceService from '@bindings/voiceservice.js'
 import * as UIService from '@bindings/uiservice.js'
 import Modal from './Modal'
-import { VoiceConfig } from './voice'
+import { VoiceConfig, errorText } from './voice'
+import { useSetup, isSetupStep } from './useSetup'
 import i18n, { languages } from '../i18n'
 import { themes, applyTheme } from '../theme'
 
@@ -39,6 +40,9 @@ export default function SettingsDialog({ onClose }: Props) {
   const [voice, setVoice] = useState<VoiceConfig | null>(null)
   // serverState はこのアプリから起動したサーバの状態。止まっている間だけ起動の設定を変えられる
   const [serverState, setServerState] = useState('stopped')
+  // serverError はサーバの異常終了・準備の失敗の理由
+  const [serverError, setServerError] = useState('')
+  const { status: setup, progress } = useSetup()
 
   useEffect(() => {
     UIService.GetLanguage().then(info => setLanguage(info.setting))
@@ -47,7 +51,10 @@ export default function SettingsDialog({ onClose }: Props) {
     SplitService.GetConfig().then(cfg => setSplit(cfg))
     VoiceService.GetConfig().then(cfg => setVoice(cfg as VoiceConfig))
     VoiceService.GetServerStatus().then((s: any) => setServerState(s.state))
-    return Events.On('voice-server-state', (event: any) => setServerState(event.data.state))
+    return Events.On('voice-server-state', (event: any) => {
+      setServerState(event.data.state)
+      setServerError(event.data.error || '')
+    })
   }, [])
 
   useEffect(() => {
@@ -96,6 +103,27 @@ export default function SettingsDialog({ onClose }: Props) {
   }
 
   const locked = serverState !== 'stopped'
+  const settingUp = serverState === 'settingup'
+
+  const startSetup = async () => {
+    setServerError('')
+    try {
+      await VoiceService.Setup()
+    } catch (e) {
+      setServerError(errorText(e))
+    }
+  }
+
+  // 準備の状態の表示
+  const setupText = () => {
+    if (!setup) return ''
+    if (!setup.supported) return t('setup.unsupported')
+    if (settingUp) return t('setup.running')
+    if (setup.ready) return t('setup.ready', { version: setup.version })
+    if (!setup.gpu) return t('setup.noGpu')
+    return setup.installed ? t('setup.outdated') : t('setup.notReady')
+  }
+  const mb = (b: number) => (b / 2 ** 20).toFixed(1) + ' MB'
 
   return (
     <Modal className="settings-dialog" title={t('settings.title')} onClose={onClose}>
@@ -174,6 +202,44 @@ export default function SettingsDialog({ onClose }: Props) {
 
             <div className="form-row">
               <label>{t('settings.irodori')}</label>
+              <select value={voice.managed ? 'managed' : 'manual'} disabled={locked}
+                onChange={e => patchVoice({ managed: e.target.value === 'managed' })}>
+                <option value="managed">{t('settings.irodoriManaged')}</option>
+                <option value="manual">{t('settings.irodoriManual')}</option>
+              </select>
+            </div>
+
+            {voice.managed ? (setup && (
+              <div className="form-row">
+                <div className="setup-row">
+                  <span className={`setup-status${setup.ready && !settingUp ? ' ready' : ''}`}
+                    title={setup.gpu ? `${setup.gpu}\n${setup.dir}` : setup.dir}>{setupText()}</span>
+                  {settingUp ? (
+                    <button className="stop-btn" onClick={() => VoiceService.CancelSetup()}>{t('common.stop')}</button>
+                  ) : !setup.ready && (
+                    <button className="primary" onClick={startSetup}
+                      disabled={locked || !setup.supported || !setup.gpu}>
+                      {setup.installed ? t('settings.setupUpdate') : t('settings.setup')}
+                    </button>
+                  )}
+                </div>
+                {settingUp && progress && (
+                  <div className="setup-progress">
+                    <div className="progress-bar-container">
+                      <div className={`progress-bar-fill${progress.total > 0 ? '' : ' indeterminate'}`}
+                        style={{ width: progress.total > 0 ? `${Math.min(100, progress.done / progress.total * 100)}%` : '100%' }} />
+                    </div>
+                    <div className="progress-info">
+                      <span>{isSetupStep(progress.step) ? t(`setup.step.${progress.step}`) : progress.step}</span>
+                      <span>{progress.total > 0 ? `${mb(progress.done)} / ${mb(progress.total)}` : ''}</span>
+                    </div>
+                  </div>
+                )}
+                {serverError && <div className="server-error">{serverError}</div>}
+              </div>
+            )) : (<>
+            <div className="form-row">
+              <label>{t('settings.irodoriDir')}</label>
               <div className="input-with-btn">
                 <input value={voice.serverDir} onChange={e => patchVoice({ serverDir: e.target.value })} disabled={locked} />
                 <button onClick={() => pick(VoiceService.SelectServerDirectory, p => patchVoice({ serverDir: p }))}
@@ -196,6 +262,7 @@ export default function SettingsDialog({ onClose }: Props) {
                 <input value={voice.syncExtra} onChange={e => patchVoice({ syncExtra: e.target.value })} disabled={locked} />
               </div>
             </div>
+            </>)}
 
             <div className="form-row">
               <label>{t('settings.autoRelease')}</label>

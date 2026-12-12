@@ -398,7 +398,7 @@ function App() {
         <button className="settings-btn" onClick={() => setSettingsOpen(true)} title={t('toolbar.settings')}>⚙</button>
       </header>
 
-      {voiceOpened && <VoiceView active={voiceMode} listDir={dir} />}
+      {voiceOpened && <VoiceView active={voiceMode} listDir={dir} onOpenSettings={() => setSettingsOpen(true)} />}
       {!voiceMode && (
       <div className="main-content">
         {movieImportOpen && (

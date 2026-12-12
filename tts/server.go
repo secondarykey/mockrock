@@ -26,6 +26,8 @@ const (
 	StateStarting = "starting"
 	StateRunning  = "running"
 	StateStopping = "stopping"
+	// StateSettingUp は Mockrock が用意する環境（Install）を準備している間
+	StateSettingUp = "settingup"
 )
 
 const maxLogLines = 2000
@@ -41,6 +43,8 @@ type ServerConfig struct {
 	// Host / Port は待ち受け先（--server-name / --server-port に渡す）
 	Host string
 	Port int
+	// Env は uv に足す環境変数（Mockrock が用意した環境の置き場所など）
+	Env []string
 }
 
 // URL は接続先の URL を返す
@@ -145,19 +149,14 @@ func (s *Server) run(cfg ServerConfig, state string, args []string, afterStart f
 	}
 
 	s.mu.Lock()
-	if s.proc != nil {
+	if s.proc != nil || s.state == StateSettingUp {
 		s.mu.Unlock()
 		return fmt.Errorf("server is %s", s.state)
 	}
 
 	cmd := exec.Command(uv, args...)
 	cmd.Dir = cfg.Dir
-	cmd.Env = append(os.Environ(),
-		"PYTHONUNBUFFERED=1",
-		"PYTHONIOENCODING=utf-8",
-		"PYTHONUTF8=1",
-		"NO_COLOR=1",
-	)
+	cmd.Env = commandEnv(cfg)
 
 	pr, pw := io.Pipe()
 	cmd.Stdout = pw
@@ -204,6 +203,66 @@ func (s *Server) run(cfg ServerConfig, state string, args []string, afterStart f
 
 	if afterStart != nil {
 		go afterStart()
+	}
+	return nil
+}
+
+// commandEnv は uv に渡す環境変数（同じ名前は後に足したものが使われる）
+func commandEnv(cfg ServerConfig) []string {
+	env := append(os.Environ(),
+		"PYTHONUNBUFFERED=1",
+		"PYTHONIOENCODING=utf-8",
+		"PYTHONUTF8=1",
+		"NO_COLOR=1",
+	)
+	return append(env, cfg.Env...)
+}
+
+// runWait は uv を実行して終わるまで待つ（準備の各段階用）。出力はサーバの出力と同じ所に出す。
+// ctx が終わったら子孫プロセスごと止める
+func (s *Server) runWait(ctx context.Context, cfg ServerConfig, args ...string) error {
+
+	uv, err := ResolveUV(cfg.UV)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	cmd := exec.Command(uv, args...)
+	cmd.Dir = cfg.Dir
+	cmd.Env = commandEnv(cfg)
+
+	pr, pw := io.Pipe()
+	cmd.Stdout = pw
+	cmd.Stderr = pw
+
+	p, err := startProcess(cmd)
+	if err != nil {
+		pw.Close()
+		return fmt.Errorf("start %s: %w", filepath.Base(uv), err)
+	}
+	s.log(fmt.Sprintf("> %s %s", filepath.Base(uv), strings.Join(args, " ")))
+
+	logDone := make(chan struct{})
+	go func() {
+		s.readLog(pr)
+		close(logDone)
+	}()
+	stop := context.AfterFunc(ctx, func() { p.kill() })
+
+	err = cmd.Wait()
+	stop()
+	pw.Close()
+	<-logDone
+	p.close()
+
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", filepath.Base(uv), args[0], err)
 	}
 	return nil
 }

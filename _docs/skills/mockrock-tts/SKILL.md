@@ -23,8 +23,12 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 - Irodori-TTS の **VoiceDesign 版 Gradio アプリ** `gradio_app_voicedesign.py`（既定 `127.0.0.1:7861`）
 - モデル `Aratako/Irodori-TTS-v4.1-Small`、`cuda` / `fp32` 固定で呼んでいる
 - サーバは mockrock から起動してもよいし、別途起動済みのものに接続してもよい（Running (external)）
-- ユーザ環境の Irodori-TTS は `%USERPROFILE%\Documents\Irodori-TTS`、uv は winget 版
-  （`%LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe`、PATH には無いことがある）
+- Irodori-TTS の用意は 2 通り（設定 `voice.managed`）。詳細は [references/server-process.md](references/server-process.md)
+  - **managed**（新規の既定）: ⚙ の **準備** で mockrock が `%LOCALAPPDATA%\mockrock\tts` に一式を用意する
+    （`tts/install.go`。Irodori-TTS はタグ v4 に固定。main は v5 で互換が無い）
+  - **手動**: 自分で用意したディレクトリと uv を指定する。`Documents\Irodori-TTS` があればこちらが既定
+- ユーザ環境は手動（Irodori-TTS は `%USERPROFILE%\Documents\Irodori-TTS`、uv は winget 版
+  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe`、PATH には無いことがある）
 
 ## 全体像
 
@@ -45,6 +49,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `tts/person.go` | `Person` / `RefWav`（旧形式の読み込み）/ `PersonStore`（JSON・UUID v7・パス置換） |
 | `tts/gpu*.go` | `Watch`（生成中に、サーバのメモリのあふれ・他のプロセスの GPU / CPU 使用を判定。Windows のみ）、`MemorySummary`（ログ用）、`LookupProcess`（サーバ画面の表示用） |
 | `tts/server.go` | `uv run` / `uv sync` の起動・停止、ログ収集（`Log` で mockrock からの行も足せる）、起動完了検出、uv の探索 |
+| `tts/install.go` | managed の環境（`Install`）: 取得する版の固定、準備（`Server.Setup`）、取得・展開、`setup.json` |
 | `tts/proc_windows.go` / `proc_other.go` | 子孫プロセスをまとめて殺す仕組み（Job Object / プロセスグループ） |
 | `_cmd/mockrock/voice_service.go` | Wails サービス。設定（settings.json の voice）、人物 CRUD、生成、削除、サーバ操作 |
 | `_cmd/mockrock/refwav.go` | 参照音声のハッシュ補完・引き当て直し・Rename Files の反映 |
@@ -56,7 +61,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | `frontend/src/components/EmojiPalette.tsx` | Text に入れる絵文字（Irodori-TTS の演技・効果音の指示）のパレット |
 | `frontend/src/components/ServerState.tsx` | サーバ状態のバッジ（入力欄の下と ServerDialog の見出しで共有） |
 | `frontend/src/components/SettingsDialog.tsx` | アプリ全体の設定（⚙）。TTS のサーバ設定（voice）もここ |
-| `frontend/src/components/{useServer.ts,voice.ts}` | サーバ状態の購読、共有型 |
+| `frontend/src/components/{useServer.ts,useSetup.ts,voice.ts}` | サーバ状態・準備の状態の購読、共有型 |
 | `frontend/src/volume.tsx` | アプリ全体のマスタ音量（TTS の再生も従う） |
 
 ## 保存データ（`%APPDATA%\mockrock\`）
@@ -67,7 +72,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 | 場所 | 内容 |
 |----------|------|
 | `settings.json` の `persons` | 人物の配列。`refWavs` は `{path, hash, size}`（旧形式はパス文字列で、読み込み時に変換・起動時にハッシュ補完） |
-| `settings.json` の `voice` | `host` / `port` / `outDir` / `serverDir` / `uv` / `syncExtra` / `autoRelease` / `autoReleaseMinutes`（既定 ON・30 分）。変更時のみ書き込む（初回は存在しない） |
+| `settings.json` の `voice` | `host` / `port` / `outDir` / `managed` / `serverDir` / `uv` / `syncExtra` / `autoRelease` / `autoReleaseMinutes`（既定 ON・30 分）。変更時のみ書き込む（初回は存在しない） |
 | `voices\` | 生成した WAV の既定の出力先。`YYYYMMDD_HHMMSSmmm_人物_台詞.wav` |
 
 ブラウザ側 `localStorage`: `mockrock.volume`（マスタ音量）、`mockrock.voice.person`（選択中の人物）。
@@ -76,7 +81,7 @@ mockrock 側で管理する「人物」を選び、テキストとキャプシ�
 
 - `VoiceService` の公開メソッド: `GetConfig` `SetConfig` `CheckServer` `ListPersons` `SavePerson`
   `DeletePerson` `Generate` `StopGenerate` `IsRunning` `DeleteVoice` `ClearCache` `StartServer` `StopServer`
-  `SyncServer` `GetServerStatus` `GetServerInfo` `GetServerLog` `Select*`（ダイアログ）
+  `SyncServer` `GetServerStatus` `GetServerInfo` `GetServerLog` `GetSetupStatus` `Setup` `CancelSetup` `Select*`（ダイアログ）
 - イベント
 
 | イベント | 発生元 | 内容 |

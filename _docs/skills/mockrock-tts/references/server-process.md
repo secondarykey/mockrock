@@ -58,6 +58,43 @@ uv の PID だけ Kill すると **サーバが残って孤児になる**。
 
 Windows 以外は `Setpgid` でプロセスグループを作り、`kill(-pgid)` で止める。
 
+## Mockrock が用意する環境（managed、`tts/install.go`）
+
+設定 `voice.managed` が true なら、`serverConfig()` は `Install.Config` を返し、起動に使うディレクトリ・uv・環境変数が
+すべて `%LOCALAPPDATA%\mockrock\tts`（`Install.Base`）の下になる。⚙ の **準備** が `VoiceService.Setup` → `Server.Setup` を呼ぶ。
+
+```
+tts\
+  git\        MinGit（PC に git が無いときだけ取得）
+  uv\         uv.exe
+  irodori\    Irodori-TTS のソース（タグ v4 の zip）と .venv
+  python\     uv が入れる Python（UV_PYTHON_INSTALL_DIR）
+  cache\      uv のキャッシュ（UV_CACHE_DIR。準備の最後に uv cache clean で空にする）
+  hf\         モデル（HF_HOME）
+  setup.json  済んだ段階と取得した版
+```
+
+段階: `gpu`（nvidia-smi）→ `git` → `uv` → `irodori` → `sync`（`uv sync --frozen --extra cu128`）→
+`model`（`uv run --no-sync python -c …` で huggingface_hub から先に取得）→ `clean`。
+状態は準備の間 `settingup`、進み具合は `voice-setup-progress`、出力はサーバのログ（`[mockrock] setup: …`）。
+
+- **版の固定**: `IrodoriCommit`（タグ v4）・`UVVersion`・`GitVersion` と SHA-256 は `install.go` の定数。
+  `setup.json` と食い違えば `Ready` が false になり、画面は「更新があります」。GitHub の archive zip はハッシュが
+  保証されないので、zip のコメントに入るコミットで確かめる
+- **続きから再開**: 段階ごとに `setup.json` を書く。zip は `downloads\*.part` → 確認 → `*.tmp` に展開 → 入れ替え。
+  取り消し（`CancelSetup`、準備中の Stop、アプリ終了）は ctx で子孫ごと止め、エラーにしない
+- **git が要る**: Irodori-TTS の依存のうち silentcipher（透かし）と dacvae が git から取得される。uv は git コマンドを
+  呼ぶので、無い PC では失敗する（`Git executable not found`）。そのため MinGit を取得して PATH の先頭に足す
+- **Base の外を書き換えない**: `UV_PYTHON_PREFERENCE=only-managed`（PC の Python を使わない）、
+  `UV_PYTHON_INSTALL_BIN=0` / `UV_PYTHON_INSTALL_REGISTRY=0`（`~/.local/bin` の python3.x.exe とレジストリの
+  `HKCU\Software\Python\Astral` を作らない）
+- **先に取得するモデル**: 本体（`model.safetensors` と `tokenizer/`）、コーデック（`weights.pth`）、透かしの `sony/silentcipher`。
+  HF_HOME を分けているので、PC の既定のキャッシュ（`~/.cache/huggingface`）にあっても取り直す
+- **GPU**: 生成は `cuda` 固定なので、nvidia-smi で GPU が見つからなければ準備しない（`ErrNoGPU`、画面は状態として表示）
+- **Claude Desktop から確かめるときの注意**: アプリ内のシェルは MSIX の仮想化で `%LOCALAPPDATA%` への書き込みが
+  `…\Packages\Claude_…\LocalCache\Local` に振り替わり、uv の Python のリンクが壊れる
+  （`Missing expected target directory for Python minor version link`）。Terminal パネル（`run_in_terminal`）から実行する
+
 ## 確認のしかた
 
 `tts.Server` を直接使うスクラッチプログラムで、ポート 7862 などで Start → running を待つ →

@@ -9,6 +9,8 @@ interface Props {
   server: ServerHandle
   // canStart は起動に要る設定（Irodori-TTS のディレクトリ）があるか
   canStart: boolean
+  // managed なら Mockrock が用意した環境なので、同期（uv sync）は準備に任せて出さない
+  managed: boolean
   onClose: () => void
 }
 
@@ -39,7 +41,7 @@ const INFO_INTERVAL = 2000
 const gb = (b: number) => (b / 2 ** 30).toFixed(2) + ' GB'
 
 // Irodori-TTS サーバの状態・起動停止と出力（コンソール）。設定は設定画面（⚙）で行う
-export default function ServerDialog({ server, canStart, onClose }: Props) {
+export default function ServerDialog({ server, canStart, managed, onClose }: Props) {
   const { t } = useTranslation()
   const logRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
@@ -84,7 +86,7 @@ export default function ServerDialog({ server, canStart, onClose }: Props) {
             <button className="primary" onClick={server.start}
               disabled={!canStart || state === 'external'}>{t('common.start')}</button>
           )}
-          <button onClick={server.sync} disabled={locked || !canStart}>{t('server.sync')}</button>
+          {!managed && <button onClick={server.sync} disabled={locked || !canStart}>{t('server.sync')}</button>}
           {server.error && <span className="server-error">{server.error}</span>}
         </div>
 

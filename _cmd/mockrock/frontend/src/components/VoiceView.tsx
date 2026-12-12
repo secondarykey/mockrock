@@ -10,6 +10,7 @@ import Waveform from './Waveform'
 import EmojiPalette from './EmojiPalette'
 import ServerDialog from './ServerDialog'
 import { useServer } from './useServer'
+import { useSetup } from './useSetup'
 import ServerState from './ServerState'
 import { Person, VoiceConfig, toPayload, baseName, errorText } from './voice'
 
@@ -77,12 +78,16 @@ const PERSON_KEY = 'mockrock.voice.person'
 
 // active でないとき（List タブ）は隠すだけで、状態（生成履歴など）は残す
 // listDir は開いている一覧のディレクトリ（未オープンなら空）。一覧への追加先になる
-export default function VoiceView({ active, listDir }: { active: boolean, listDir: string }) {
+// onOpenSettings は起動に要る準備・設定が済んでいないときに設定画面を開く
+export default function VoiceView({ active, listDir, onOpenSettings }: { active: boolean, listDir: string, onOpenSettings: () => void }) {
   const { t } = useTranslation()
-  const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', serverDir: '', uv: '', syncExtra: '',
+  const [config, setConfig] = useState<VoiceConfig>({ host: '', port: 0, outDir: '', managed: false, serverDir: '', uv: '', syncExtra: '',
     autoRelease: false, autoReleaseMinutes: 0 })
   const [loaded, setLoaded] = useState(false)
   const server = useServer(config.host, config.port, loaded)
+  const { status: setup } = useSetup()
+  // 起動に要るもの: Mockrock が用意する方式なら準備済み、自分で用意する方式なら Irodori-TTS のディレクトリ
+  const canStart = config.managed ? !!setup?.ready : !!config.serverDir
 
   const [persons, setPersons] = useState<Person[]>([])
   const [personId, setPersonId] = useState('')
@@ -262,7 +267,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
     }
   }
 
-  const serverBusy = server.state === 'starting' || server.state === 'syncing' || server.state === 'stopping'
+  const serverBusy = server.state === 'starting' || server.state === 'syncing' || server.state === 'stopping' || server.state === 'settingup'
 
   return (
     <div className={`main-content voice-view${active ? '' : ' voice-view-hidden'}`}>
@@ -271,7 +276,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
           onChanged={handlePersonsChanged} onClose={() => setPersonDialog(false)} />
       )}
       {serverDialog && (
-        <ServerDialog server={server} canStart={!!config.serverDir} onClose={() => setServerDialog(false)} />
+        <ServerDialog server={server} canStart={canStart} managed={config.managed} onClose={() => setServerDialog(false)} />
       )}
 
       <div className="voice-compose">
@@ -346,7 +351,7 @@ export default function VoiceView({ active, listDir }: { active: boolean, listDi
           )}
           {/* 起動・停止は他の操作から離して右端に置く */}
           {server.state === 'stopped' && (
-            <button className="voice-server-toggle primary" onClick={server.start} disabled={!config.serverDir}>{t('common.start')}</button>
+            <button className="voice-server-toggle primary" onClick={canStart ? server.start : onOpenSettings}>{t('common.start')}</button>
           )}
           {(server.state === 'running' || serverBusy) && (
             <button className="voice-server-toggle stop-btn" onClick={server.stop} disabled={server.state === 'stopping'}>{t('common.stop')}</button>

@@ -71,3 +71,8 @@ func (p *process) close() {
 		windows.CloseHandle(p.job)
 	})
 }
+
+// hideWindow は単発で実行するコマンド（nvidia-smi など）のウィンドウを出さない
+func hideWindow(cmd *exec.Cmd) {
+	hideConsole(cmd)
+}

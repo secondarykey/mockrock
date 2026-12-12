@@ -277,9 +277,15 @@ go run _cmd/mp4split.go -m <model.bin> [options] <動画ファイル>
   - 参照音声はパスと内容のハッシュ・サイズで記録する。一覧の **Rename Files** を行うと人物側のパスも自動で置き換わる。エクスプローラ等でリネーム・移動した場合も、生成時に「開いている一覧 → 元のディレクトリの list.tsv → 元のディレクトリの同サイズのファイル」の順にハッシュで探し直してパスを更新する
 - **サーバ画面（コンソールのアイコン）** — サーバの状態、**Start** / **Stop** / **Sync**、サーバの情報（URL・ディレクトリ・モデル・待ち受けているプロセス・GPU メモリ）と、サーバの出力（コンソール）
 - **サーバの設定（⚙ の TTS Server）** — 接続先は **Host**（既定 `127.0.0.1`）と **Port**（既定 `7861`）。起動時もそのまま `--server-name` / `--server-port` として渡すので、ポートは自由に変えられる
-  - Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはサーバ画面に表示される。起動の設定（Host / Port / ディレクトリ / uv / Extra）はサーバが止まっている間だけ変えられる
+  - **Irodori-TTS の用意** は「Mockrock で用意する」か「自分で用意したものを使う」かを選ぶ。`Documents\Irodori-TTS` があれば後者、無ければ前者が既定
+  - **Mockrock で用意する** — **準備** を押すと、Irodori-TTS（タグ v4 に固定）・uv・Python 環境・モデルを `%LOCALAPPDATA%\mockrock\tts` に用意する。PC に git が無ければ MinGit も取得する。Python や uv を自分で入れる必要は無い
+    - 必要なもの: NVIDIA の GPU（無ければ準備できない）と、約 9 GB の空き（準備中は一時的にさらに約 5 GB）
+    - 進み具合は設定画面、詳しい出力はサーバ画面のコンソールに出る。途中で止めても次は続きから行う
+    - Mockrock の更新で取得する版が変わると「更新があります」と出て、**更新** で入れ替わる
+    - 消すときは `%LOCALAPPDATA%\mockrock\tts` を消す（ほかの場所には書かない）
+  - **自分で用意したものを使う** — Irodori-TTS のディレクトリを指定すると、**Start** で `uv run --no-sync python gradio_app_voicedesign.py` を起動し、**Stop** で子プロセスごと終了する。**Sync** は `uv sync --extra <Extra>`（既定 `cu128`、依存の導入・更新）。標準出力・標準エラーはサーバ画面に表示される。起動の設定（Host / Port / ディレクトリ / uv / Extra）はサーバが止まっている間だけ変えられる
   - Mockrock を終了するとサーバも終了する。別途起動済みのサーバがあればそれをそのまま使う（Running (external) 表示）
-  - uv は未指定なら PATH と winget・インストーラの既定の場所から探す。ディレクトリは `Documents\Irodori-TTS` があれば既定値になる
+  - uv は未指定なら PATH と winget・インストーラの既定の場所から探す
   - 設定は設定ファイルの `voice` に保存される
 - **出力** — `YYYYMMDD_HHMMSSmmm_人物_台詞.wav`（既定 `%APPDATA%\mockrock\voices`、⚙ の TTS Server の Output で変更）
 

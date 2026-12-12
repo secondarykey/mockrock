@@ -1702,6 +1702,7 @@ audio {
 
 .server-state.starting,
 .server-state.syncing,
+.server-state.settingup,
 .server-state.stopping {
   background: var(--warn-bg);
   color: var(--warn);
@@ -1886,4 +1887,36 @@ audio {
 .voice-small-btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* 設定画面: Mockrock が用意する Irodori-TTS の準備 */
+.setup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setup-status {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.setup-status.ready {
+  color: var(--ok);
+}
+
+.setup-progress {
+  margin-top: 6px;
+}
+
+/* 量が分からない段階（uv の実行など）は点滅で動いていることだけ示す */
+.progress-bar-fill.indeterminate {
+  animation: setup-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes setup-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }

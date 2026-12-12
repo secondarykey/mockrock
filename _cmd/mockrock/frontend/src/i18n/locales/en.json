@@ -118,7 +118,12 @@
     "autoRelease": "Auto release:",
     "autoReleaseTitle": "Stop the server started here this many minutes after the last Generate",
     "minutes": "min",
-    "output": "Output:"
+    "output": "Output:",
+    "irodoriManaged": "Prepared by Mockrock",
+    "irodoriManual": "My own installation",
+    "irodoriDir": "Directory:",
+    "setup": "Set up",
+    "setupUpdate": "Update"
   },
   "voice": {
     "seed": "Seed",
@@ -190,7 +195,8 @@
       "starting": "Starting",
       "running": "Running",
       "stopping": "Stopping",
-      "external": "Running (external)"
+      "external": "Running (external)",
+      "settingup": "Setting up"
     }
   },
   "emoji": {
@@ -271,7 +277,25 @@
       "trashFailed": "move to recycle bin failed (0x{{code}})",
       "trashAborted": "move to recycle bin aborted",
       "unknownLanguage": "unknown language: {{code}}",
-      "unknownTheme": "unknown theme: {{theme}}"
+      "unknownTheme": "unknown theme: {{theme}}",
+      "noGPU": "No NVIDIA GPU found"
+    }
+  },
+  "setup": {
+    "notReady": "Not set up",
+    "ready": "Ready ({{version}})",
+    "outdated": "Update available",
+    "running": "Setting up",
+    "unsupported": "Not available on this system",
+    "noGpu": "No NVIDIA GPU found",
+    "step": {
+      "gpu": "Checking the GPU",
+      "git": "Getting Git",
+      "uv": "Getting uv",
+      "irodori": "Getting Irodori-TTS",
+      "sync": "Preparing the Python environment",
+      "model": "Getting the models",
+      "clean": "Cleaning up"
     }
   }
 }
