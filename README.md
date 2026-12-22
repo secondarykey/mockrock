@@ -20,112 +20,41 @@ wails3 build                   # ビルド
 
 `frontend/bindings/` は自動生成コードのため Git 管理外です。
 
-### ローカルデプロイ
+### 版上げ・ローカルデプロイ
 
-ビルド成果物（`bin/`）を普段使うディレクトリへコピーする `local:deploy` タスクを用意できます。コピー先は環境ごとに異なるため、`_cmd/mockrock/Taskfile.local.yml` は Git 管理外です。各自で次の内容で作成してください。
-
-```yaml
-version: '3'
-
-vars:
-  DEPLOY_DEST: '{{.DEPLOY_DEST | default "D:/Program Files/mockrock"}}'
-  # build-info と wails3 build が書き換える Git 管理下のファイル（_cmd/mockrock からの相対パス）
-  BUILD_INFO_FILES: >-
-    version
-    build/config.yml
-    build/darwin/Info.plist
-    build/darwin/Info.dev.plist
-    build/darwin/icons.icns
-    build/linux/desktop
-    build/linux/nfpm/nfpm.yaml
-    build/windows/info.json
-    build/windows/icon.ico
-    build/windows/nsis/wails_tools.nsh
-    build/windows/wails.exe.manifest
-    frontend/package.json
-    frontend/package-lock.json
-
-tasks:
-  deploy:
-    desc: Deploy built files locally.
-    cmds:
-      # 起動中の exe は上書きできないので先に終了させる。
-      # 未起動時は Get-Process が失敗し powershell.exe が exit 1 を返すので
-      # ignore_error で無視する（起動していないのは正常な状態）。
-      - cmd: powershell -Command "Get-Process mockrock -ErrorAction SilentlyContinue | Stop-Process -Force"
-        ignore_error: true
-      - task: bump-version
-      # CI でビルドしないので、バージョンやアプリ情報はここで反映してから焼き込む
-      - task: build-info
-      - wails3 build
-      # ビルドが通ってからコミットする（build 中の npm install が package-lock.json を揃えるので、それも含める）
-      - task: commit-build-info
-      - task: tag-version
-      - powershell -Command "New-Item -ItemType Directory -Force -Path '{{.DEPLOY_DEST}}' | Out-Null"
-      - powershell -Command "Copy-Item -Path bin/* -Destination '{{.DEPLOY_DEST}}' -Recurse -Force"
-
-  build-info:
-    desc: Propagate version and app info to the build assets.
-    cmds:
-      - task: sync-version
-      # -name / -binaryname は config.yml から読まれず、省略すると空で展開される。
-      # -binaryname は Taskfile.yml の APP_NAME と一致させる。
-      - wails3 update build-assets -name "{{.APP_NAME}}" -binaryname "{{.APP_NAME}}" -config build/config.yml -dir build
-
-  # version ファイル（唯一の正）を config.yml / package.json に反映する。
-  # version.go はリポジトリルートからの相対パスで書かれている。
-  sync-version:
-    internal: true
-    dir: ../..
-    cmds:
-      - go run _cmd/version.go
-
-  # 現在のバージョンのタグがある（= デプロイ済みなのに version を上げていない）なら
-  # patch を 1 つ上げる。タグが無ければ何も上げない。
-  bump-version:
-    internal: true
-    dir: ../..
-    cmds:
-      - go run _cmd/version.go -auto
-
-  # ビルド情報のファイルに変更があればそれだけをコミットする。
-  # パスを指定した git commit はそのファイルだけを対象にするので、
-  # 作業中の他の変更（ステージ済みのものも含む）は巻き込まない。変更が無ければ何もしない。
-  commit-build-info:
-    internal: true
-    cmds:
-      - |
-        if git diff --quiet HEAD -- {{.BUILD_INFO_FILES}}; then
-          echo "build info: no changes"
-        else
-          git commit -m "chore: Mockrock $(< version) のビルド情報を反映する" -m "Glory to mankind." -- {{.BUILD_INFO_FILES}}
-        fi
-
-  # ビルドした HEAD に v + バージョンのタグを打つ。
-  # 同じバージョンで再 deploy したときは、最初に打ったタグを動かさない。
-  tag-version:
-    internal: true
-    cmds:
-      - |
-        tag="v$(< version)"
-        if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-          echo "tag $tag already exists at $(git rev-parse --short "$tag^{commit}")"
-        else
-          git tag "$tag" && echo "tagged $tag at $(git rev-parse --short HEAD)"
-        fi
-```
+版上げ・ビルド情報の反映・普段使う場所へのコピーは、`_cmd/build.go` 1 本で行います（リポジトリのどこから呼んでも動きます）。
 
 ```
-wails3 task local:deploy                          # 既定のコピー先へ
-wails3 task local:deploy DEPLOY_DEST="D:/tmp/app" # コピー先を指定
-wails3 task local:build-info                      # ビルド情報の反映だけ行う
+go run ./_cmd/build.go deploy          # 版上げ → コミット → ビルド → コピー → タグ
+go run ./_cmd/build.go deploy minor    # マイナーを上げて出す（major・1.2.3 も）
+go run ./_cmd/build.go install         # 出さずに試す（版もタグも変えない。表示は 次の版+Local）
+go run ./_cmd/build.go version -all    # 今の版、タグの有無、上がる先
+go run ./_cmd/build.go versionup       # 版上げとコミットだけ（minor・major・1.2.3 も）
+go run ./_cmd/build.go sync            # 版を上げずにビルド情報だけ反映する（コミットしない）
+go run ./_cmd/build.go check           # ビルド情報が version にそろっているか見る
+go run ./_cmd/build.go dist            # 配布用の zip を dist/ に作る
+go run ./_cmd/build.go audit           # npm audit fix をして package.json・lock だけコミットする（-check は見るだけ）
 ```
 
-`local:deploy` は最初に、現在のバージョンのタグ（`v` + `version` の値）がすでにあるかを見ます。あれば、そのバージョンはデプロイ済みで `version` が更新されていないので、パッチバージョンを 1 つ上げます（例 `0.2.5` → `0.2.6`）。上げた先のタグもすでにある場合は、`version` とタグがずれているので止まります。`version` を手で直してください。
+コピー先は環境ごとに異なるため、Git 管理外の `_cmd/local.env` に各自で書きます（`-dest <ディレクトリ>` でその場で変えられます）。
 
-続けてビルドの前に `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開します。ビルドが通ったら、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします（他の作業中の変更は巻き込みません。変更が無ければコミットしません）。続けて HEAD に `v` + バージョンのタグ（例 `v0.2.3`）を打ちます。同じタグがすでにあれば動かしません。push はしません。パッチ以外（マイナー・メジャー）を上げるときは `go run _cmd/version.go -bump` などで `version` を書き換えてから deploy してください。そのバージョンのタグはまだ無いので、自動では上がりません。
+```
+DEPLOY_DEST=D:/Program Files/mockrock
+```
 
-ファイルが無い環境では `local:deploy` が現れないだけで、他のタスクには影響しません（`optional: true` な include）。
+`deploy` の流れ:
+
+1. 記録していない変更があるとき、コピー先が決まっていないときは、何も変えずに止まります
+2. 現在のバージョンのタグ（`v` + `version` の値）があれば、パッチバージョンを 1 つ上げます（例 `0.2.5` → `0.2.6`）。無ければ今の値のままです
+3. `_cmd/mockrock/version` の値を `build/config.yml`・`frontend/package.json`・`package-lock.json` に反映し、`build/config.yml` の `info:`（アプリ名・バージョン・著作権など）を各 OS のビルドアセットへ展開して、変わったビルド情報のファイルだけを `chore: Mockrock x.y.z のビルド情報を反映する` としてコミットします
+4. ビルドし、起動中の Mockrock を終了させてからコピーします
+5. 最後に HEAD へ `v` + バージョンのタグを打ちます。push はしません
+
+途中で失敗したときはタグが付かないので、引数なしの `deploy` をもう一度動かすと同じバージョンでやり直せます。
+
+`install` も起動中の Mockrock を終了させます。`deploy`・`install`・`dist`・`audit`（`-check` を除く）は git worktree では動きません（`wails3 build` が `node_modules` のリンクを壊すため）。メインのチェックアウトで実行してください。
+
+ウィンドウのタイトルの版は、`wails3 dev` では `0.4.2+DEV`、`install` では `0.4.2+Local` のように、次の版に印を付けて出します。`deploy` と素の `wails3 build` では `version` の値そのままです。
 
 ### 機能
 
@@ -204,10 +133,11 @@ wails3 task local:build-info                      # ビルド情報の反映だ�
 
 ## ツール群（_cmd）
 
-`_cmd` 直下の main 群は単体実行するツール集です。同一ディレクトリに複数の `main()` が同居しているため、パッケージとしてビルドせず `go run <ファイル名>` で個別に実行します。
+`_cmd` 直下の main 群は単体実行するツール集です。パッケージとしてビルドせず `go run <ファイル名>` で個別に実行します。
 
 | ファイル | 役割 | 実行例 |
 |----------|------|--------|
+| `_cmd/build.go` | 版上げ・ビルド情報の反映・ローカルデプロイ・配布物づくり（上記「版上げ・ローカルデプロイ」参照） | `go run ./_cmd/build.go version -all` |
 | `_cmd/mp4split.go` | MP4 等の動画から台詞のある区間だけを WAV として切り出し、`list.tsv` を出力する（下記「動画からの台詞切り出し」参照） | `go run _cmd/mp4split.go -m <model.bin> <動画ファイル>` |
 
 ## 動画からの台詞切り出し

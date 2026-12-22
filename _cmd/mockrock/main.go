@@ -20,14 +20,33 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// バージョンは _cmd/version.go で管理する（このファイルが唯一の正）
+// バージョンは _cmd/build.go で管理する（このファイルが唯一の正）
 //
 //go:embed version
 var version string
 
+// _cmd/build.go ldflags が -ldflags -X で埋め込む。リリースのビルドでは buildVersion・buildLabel は空
+var (
+	buildVersion string // 次の版。空なら version の版
+	buildLabel   string // 版の後ろに + で付ける印（DEV / Local）
+	buildCommit  string // ビルドしたコミット。ログにだけ出す
+)
+
+// displayVersion はウィンドウのタイトルとログに出す版（0.4.2+DEV / 0.4.2+Local / 0.4.1）
+func displayVersion() string {
+	v := strings.TrimSpace(version)
+	if buildVersion != "" {
+		v = buildVersion
+	}
+	if buildLabel != "" {
+		v += "+" + buildLabel
+	}
+	return v
+}
+
 func main() {
 
-	ver := strings.TrimSpace(version)
+	log.Printf("Mockrock %s (commit: %s)", displayVersion(), buildCommit)
 
 	tokenBytes := make([]byte, 16)
 	rand.Read(tokenBytes)
@@ -118,7 +137,7 @@ func main() {
 	})
 
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "Mockrock " + ver,
+		Title:  "Mockrock " + displayVersion(),
 		Width:  1200,
 		Height: 800,
 		URL:    "/",
