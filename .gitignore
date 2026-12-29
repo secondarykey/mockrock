@@ -3,6 +3,6 @@
 !.gitignore
 !.github
 
-# _cmd/build.go の個人の設定（コピー先。README.md 参照）と dist の出力
+# _cmd/build.go の個人の設定（コピー先。_docs/development.md 参照）と dist の出力
 _cmd/local.env
 /dist/

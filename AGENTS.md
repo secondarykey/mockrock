@@ -23,7 +23,7 @@ go build ./... && go vet ./...
 cd _cmd/mockrock && wails3 generate bindings -ts
 ```
 
-The standalone mains directly under `_cmd/` (mp4split.go, build.go) are run as single files, not built as a package: `go run _cmd/mp4split.go <args>` (see README.md "ツール群"). `build.go` has `//go:build ignore`.
+The standalone mains directly under `_cmd/` (mp4split.go, build.go) are run as single files, not built as a package: `go run _cmd/mp4split.go <args>` (see `_docs/development.md` "ツール群"). `build.go` has `//go:build ignore`.
 
 No test files exist in this project. No linter configuration.
 
@@ -104,6 +104,6 @@ Things that are deliberate here:
 
 ## Language
 
-README and code comments are in Japanese. UI text is translated (English / Japanese): never hard-code UI strings — add a key to every `frontend/src/i18n/locales/*.json` and use `t()` (frontend) or `T()` (Go). Text that is data, not UI (e.g. the `not entered yet.` placeholder stored in `list.tsv`), and messages from the library packages (`tts/`, `transcribe/`, `audio/`, `split/`) stay English.
+README and code comments are in Japanese. README.md is an overview only — what the user can do first, then how to start; long explanations go to `_docs/` (`usage.md`, `movie-import.md`, `tts.md`, `development.md`) and are linked from it. UI text is translated (English / Japanese): never hard-code UI strings — add a key to every `frontend/src/i18n/locales/*.json` and use `t()` (frontend) or `T()` (Go). Text that is data, not UI (e.g. the `not entered yet.` placeholder stored in `list.tsv`), and messages from the library packages (`tts/`, `transcribe/`, `audio/`, `split/`) stay English.
 
 The product name is **Mockrock** (capitalized): window title, `application.Options.Name`, `<title>`, `productName` / `description` in `build/config.yml`, and prose in docs. Lowercase **mockrock** is the identifier form only: binary / process name, `APP_NAME`, `-name` / `-binaryname`, `productIdentifier`, the `%APPDATA%\mockrock` directory, localStorage keys, the `_cmd/mockrock` path. Do not rename identifiers when touching the display name — they carry user data and paths.
