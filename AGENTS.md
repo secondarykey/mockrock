@@ -23,9 +23,11 @@ go build ./... && go vet ./...
 cd _cmd/mockrock && wails3 generate bindings -ts
 ```
 
-The standalone mains under `_cmd/` (mp4split.go, version.go) share one directory with multiple `main()` functions, so `go build ./_cmd/` does NOT compile. Run each as a single file: `go run _cmd/mp4split.go <args>` (see README.md "ツール群").
+The standalone mains directly under `_cmd/` (mp4split.go, build.go) are run as single files, not built as a package: `go run _cmd/mp4split.go <args>` (see `_docs/development.md` "ツール群"). `build.go` has `//go:build ignore`.
 
-No test files exist in this project. No linter configuration.
+The only tests are `_cmd/mockrock/dialog_test.go` (`cd _cmd/mockrock && go test .`). No linter configuration.
+
+Native dialogs opened from Go must go through `beginDialog(ctx)` (`_cmd/mockrock/dialog.go`): attach the returned window with `AttachToWindow` (Wails does not do it for Go calls, and without a parent the dialog opens at its previous position and is not modal), and pass the result through `dialogPath` / `dialogPaths`.
 
 ### Checking the UI without taking over the desktop
 
@@ -74,7 +76,15 @@ The generic `wails3` skill is not part of this repository: it lives in a separat
   - `imeFocus.ts` — Windows IME recovery after the window is re-activated (WebView2 loses the TSF context): `main.go` forwards `windows:WindowSetFocus` as `window-focus`, and the focused text field is re-focused via an off-screen relay input. See the wails3 skill, pitfalls.md.
   - TTS screen (toolbar tabs "List" / "TTS"; code says `voice`; `VoiceView` stays mounted once opened so its history survives tab switches): `VoiceView` + dialogs. App-wide playback volume lives in `volume.tsx`. Details: skill `mockrock-tts`.
 - `_cmd/mp4split.go` — thin CLI over `split` (flag parsing and console output only; no logic of its own).
-- `_cmd/version.go` — version propagation. `_cmd/mockrock/version` is the single source of truth; `go run _cmd/version.go [1.2.3 | -bump | -print]` rewrites `build/config.yml` and `frontend/package.json` to match (no args = resync). Afterwards regenerate the platform info files from `_cmd/mockrock`: `wails3 update build-assets -name "mockrock" -binaryname "mockrock" -config build/config.yml -dir build` — the flags are mandatory (they are not read from `config.yml`; a bare run expands them as empty strings). App name, company, copyright etc. live in the `info:` section of `build/config.yml`; `description` is what Windows shows in the taskbar / Task Manager.
+- `_cmd/build.go` — versioning, build info, local deploy and release zips in one script (standard library only; it calls wails3, npm and git). It is the wails3 skill's `templates/build.go`; only the ★ block at the top is specific to this repository, so keep other changes in step with the template. Commands are listed in README.md "版上げ・ローカルデプロイ".
+  - `_cmd/mockrock/version` is the single source of truth. Never edit it by hand: `versionup` (or `deploy`) copies it to `build/config.yml`, `frontend/package.json` and `package-lock.json`, regenerates the platform files with `wails3 update build-assets`, and commits only those files. `sync` does the same without bumping or committing (use it after editing `info:` in `build/config.yml`).
+  - There is no release CI (`ciTags = false`): `deploy` = versionup → `wails3 build` → copy → tag `v<version>`, never pushed. The tag means "deployed" and decides the next version (patch +1 if it exists), so do not tag by hand after `versionup`.
+  - If `deploy` fails after the bump (Ctrl+C included), it undoes its own version commit with `git reset --keep`; rerun it with the same arguments. It does not undo a commit made earlier by `versionup`, nor when HEAD has moved. `minor` / `major` count from the last tagged version, so a retry never bumps twice.
+  - `deploy` and `install` force-quit a running Mockrock and overwrite the user's copy: run them only when the user asks. They, `dist` and `audit` refuse to run in a git worktree (`wails3 build` replaces the `node_modules` link).
+  - The copy destination is `DEPLOY_DEST=<dir>` in `_cmd/local.env` (not tracked), or `-dest`.
+  - If a build rewrote `package-lock.json`, `versionup` and `audit` stop: commit it if intended, otherwise `git checkout -- <path>`.
+  - The version shown in the window title is `displayVersion()` in `main.go`: `<next>+DEV` for `wails3 dev`, `<next>+Local` for `install`, the plain version otherwise. `build:native` in `build/<OS>/Taskfile.yml` embeds it with `build.go ldflags`; re-add `BUILD_INFO` / `LDFLAGS` there if the Taskfiles are regenerated. Likewise keep `sources` / `generates` out of `generate:bindings` in `build/Taskfile.yml`: they do not see Go changes outside `_cmd/mockrock` and leave stale bindings.
+  - App name, company, copyright etc. live in the `info:` section of `build/config.yml`; `description` is what Windows shows in the taskbar / Task Manager. `-name` / `-binaryname` are not read from there (omitting them expands to empty strings); build.go passes them from its `apps` table.
 
 ### Key data flow
 
@@ -96,6 +106,6 @@ Things that are deliberate here:
 
 ## Language
 
-README and code comments are in Japanese. UI text is translated (English / Japanese): never hard-code UI strings — add a key to every `frontend/src/i18n/locales/*.json` and use `t()` (frontend) or `T()` (Go). Text that is data, not UI (e.g. the `not entered yet.` placeholder stored in `list.tsv`), and messages from the library packages (`tts/`, `transcribe/`, `audio/`, `split/`) stay English.
+README and code comments are in Japanese. README.md is an overview only — what the user can do first, then how to start; long explanations go to `_docs/` (`usage.md`, `movie-import.md`, `tts.md`, `development.md`) and are linked from it. UI text is translated (English / Japanese): never hard-code UI strings — add a key to every `frontend/src/i18n/locales/*.json` and use `t()` (frontend) or `T()` (Go). Text that is data, not UI (e.g. the `not entered yet.` placeholder stored in `list.tsv`), and messages from the library packages (`tts/`, `transcribe/`, `audio/`, `split/`) stay English.
 
 The product name is **Mockrock** (capitalized): window title, `application.Options.Name`, `<title>`, `productName` / `description` in `build/config.yml`, and prose in docs. Lowercase **mockrock** is the identifier form only: binary / process name, `APP_NAME`, `-name` / `-binaryname`, `productIdentifier`, the `%APPDATA%\mockrock` directory, localStorage keys, the `_cmd/mockrock` path. Do not rename identifiers when touching the display name — they carry user data and paths.

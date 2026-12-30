@@ -1,10 +1,12 @@
 {
 	"fixed": {
-		"file_version": "0.4.0"
+		"file_version": "0.4.2",
+		"product_version": "0.4.2"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "0.4.0",
+			"FileVersion": "0.4.2",
+			"ProductVersion": "0.4.2",
 			"CompanyName": "secondarykey",
 			"FileDescription": "Mockrock - Audio transcription",
 			"LegalCopyright": "(c) 2026, secondarykey",

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -206,11 +207,16 @@ func (s *FileService) toRefreshResult() *RefreshResult {
 	}
 }
 
-func (s *FileService) SelectDirectory() (string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *FileService) SelectDirectory(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.CanChooseDirectories(true)
 	dlg.CanChooseFiles(false)
-	return dlg.PromptForSingleSelection()
+	return dialogPath(dlg.PromptForSingleSelection())
 }
 
 func (s *FileService) GetFiles() []FileInfo {

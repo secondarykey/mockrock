@@ -343,14 +343,24 @@ func (s *TranscribeService) StopTranscribe() {
 	s.stopped.Store(true)
 }
 
-func (s *TranscribeService) SelectModelFile() (string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *TranscribeService) SelectModelFile(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.AddFilter(T("go.filter.whisperModel"), "*.bin")
-	return dlg.PromptForSingleSelection()
+	return dialogPath(dlg.PromptForSingleSelection())
 }
 
-func (s *TranscribeService) SelectWhisperBinary() (string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *TranscribeService) SelectWhisperBinary(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.AddFilter(T("go.filter.executable"), "*.exe")
-	return dlg.PromptForSingleSelection()
+	return dialogPath(dlg.PromptForSingleSelection())
 }

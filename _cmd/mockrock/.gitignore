@@ -5,9 +5,6 @@ frontend/dist/
 # 自動生成される bindings（wails3 generate bindings -ts で再生成）
 frontend/bindings/
 
-# ローカルデプロイ用の個人設定（各自が作成: README.md 参照）
-Taskfile.local.yml
-
 # build output
 bin/
 *.exe
