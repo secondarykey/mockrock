@@ -109,24 +109,39 @@ func (s *SplitService) GetConfig() SplitConfig {
 }
 
 // SelectMovieFile は切り出す動画をダイアログで選択する
-func (s *SplitService) SelectMovieFile() (string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *SplitService) SelectMovieFile(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.AddFilter(T("go.filter.movie"), "*.mp4;*.m4v;*.mkv;*.mov;*.avi;*.wmv;*.ts")
 	dlg.AddFilter(T("go.filter.all"), "*.*")
-	return dlg.PromptForSingleSelection()
+	return dialogPath(dlg.PromptForSingleSelection())
 }
 
 // SelectFFmpegBinary はffmpegの実行ファイルをダイアログで選択する
-func (s *SplitService) SelectFFmpegBinary() (string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *SplitService) SelectFFmpegBinary(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.AddFilter(T("go.filter.executable"), "*.exe")
-	return dlg.PromptForSingleSelection()
+	return dialogPath(dlg.PromptForSingleSelection())
 }
 
 // SelectOutputDirectory は出力先をダイアログで選択する
-func (s *SplitService) SelectOutputDirectory() (string, error) {
-	return application.Get().Dialog.OpenFile().CanChooseDirectories(true).
-		CanChooseFiles(false).PromptForSingleSelection()
+func (s *SplitService) SelectOutputDirectory(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	return dialogPath(application.Get().Dialog.OpenFile().AttachToWindow(owner).CanChooseDirectories(true).
+		CanChooseFiles(false).PromptForSingleSelection())
 }
 
 // DefaultOutputDir は出力先未指定時のディレクトリを返す

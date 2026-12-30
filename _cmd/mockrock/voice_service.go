@@ -342,16 +342,26 @@ func (s *VoiceService) GetServerLog() []string {
 }
 
 // SelectServerDirectory は Irodori-TTS のディレクトリをダイアログで選択する
-func (s *VoiceService) SelectServerDirectory() (string, error) {
-	return application.Get().Dialog.OpenFile().CanChooseDirectories(true).
-		CanChooseFiles(false).PromptForSingleSelection()
+func (s *VoiceService) SelectServerDirectory(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	return dialogPath(application.Get().Dialog.OpenFile().AttachToWindow(owner).CanChooseDirectories(true).
+		CanChooseFiles(false).PromptForSingleSelection())
 }
 
 // SelectUVBinary は uv の実行ファイルをダイアログで選択する
-func (s *VoiceService) SelectUVBinary() (string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *VoiceService) SelectUVBinary(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.AddFilter(T("go.filter.executable"), "*.exe")
-	return dlg.PromptForSingleSelection()
+	return dialogPath(dlg.PromptForSingleSelection())
 }
 
 func (s *VoiceService) GetConfig() VoiceConfig {
@@ -430,17 +440,27 @@ func (s *VoiceService) DeletePerson(id string) error {
 }
 
 // SelectRefWavs は参照音声をダイアログで選択する
-func (s *VoiceService) SelectRefWavs() ([]string, error) {
-	dlg := application.Get().Dialog.OpenFile()
+func (s *VoiceService) SelectRefWavs(ctx context.Context) ([]string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return nil, nil
+	}
+	defer end()
+	dlg := application.Get().Dialog.OpenFile().AttachToWindow(owner)
 	dlg.AddFilter(T("go.filter.audio"), "*.wav;*.ogg;*.mp3;*.flac")
 	dlg.AddFilter(T("go.filter.all"), "*.*")
-	return dlg.PromptForMultipleSelection()
+	return dialogPaths(dlg.PromptForMultipleSelection())
 }
 
 // SelectOutputDirectory は出力先をダイアログで選択する
-func (s *VoiceService) SelectOutputDirectory() (string, error) {
-	return application.Get().Dialog.OpenFile().CanChooseDirectories(true).
-		CanChooseFiles(false).PromptForSingleSelection()
+func (s *VoiceService) SelectOutputDirectory(ctx context.Context) (string, error) {
+	owner, end, ok := beginDialog(ctx)
+	if !ok {
+		return "", nil
+	}
+	defer end()
+	return dialogPath(application.Get().Dialog.OpenFile().AttachToWindow(owner).CanChooseDirectories(true).
+		CanChooseFiles(false).PromptForSingleSelection())
 }
 
 // Generate は音声作成をバックグラウンドで開始する。

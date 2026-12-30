@@ -25,7 +25,9 @@ cd _cmd/mockrock && wails3 generate bindings -ts
 
 The standalone mains directly under `_cmd/` (mp4split.go, build.go) are run as single files, not built as a package: `go run _cmd/mp4split.go <args>` (see `_docs/development.md` "ツール群"). `build.go` has `//go:build ignore`.
 
-No test files exist in this project. No linter configuration.
+The only tests are `_cmd/mockrock/dialog_test.go` (`cd _cmd/mockrock && go test .`). No linter configuration.
+
+Native dialogs opened from Go must go through `beginDialog(ctx)` (`_cmd/mockrock/dialog.go`): attach the returned window with `AttachToWindow` (Wails does not do it for Go calls, and without a parent the dialog opens at its previous position and is not modal), and pass the result through `dialogPath` / `dialogPaths`.
 
 ### Checking the UI without taking over the desktop
 
